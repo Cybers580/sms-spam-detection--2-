@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Register — SMS Guard</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+</head>
+<body>
+  <header class="public-nav">
+    <a class="brand" href="/">SMS Guard</a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/about">About</a>
+      <a href="/login">Login</a>
+      <a href="/register" class="nav-cta active" aria-current="page">Register</a>
+    </nav>
+  </header>
+  <div class="login-panel" style="min-height: calc(100vh - 57px); padding-top: 2rem; padding-bottom: 3rem">
+    <div class="login-card">
+      <h2>Request access</h2>
+      <p class="sub">
+        Create a <strong>member</strong> or <strong>researcher</strong> account. Both roles stay <strong>pending</strong> until an administrator approves you—researchers cannot access the lab until then.
+      </p>
+      <div id="err" class="err-banner"></div>
+      <form id="form-reg" onsubmit="return false">
+        <div class="f-field">
+          <label for="reg-email">Email</label>
+          <input type="email" id="reg-email" autocomplete="email" required />
+        </div>
+        <div class="f-field">
+          <label for="reg-pass">Password (8+ characters)</label>
+          <input type="password" id="reg-pass" autocomplete="new-password" minlength="8" required />
+        </div>
+        <div class="f-field">
+          <label for="reg-name">Your name (optional)</label>
+          <input type="text" id="reg-name" autocomplete="name" />
+        </div>
+        <div class="f-field">
+          <label for="reg-role">I am a</label>
+          <select id="reg-role">
+            <option value="user">Member — I want to check messages</option>
+            <option value="researcher">Researcher — I train and compare models</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-full" id="btn-up">Submit request</button>
+      </form>
+      <p class="hint-login" style="margin-top:1.25rem">
+        Already approved? <a href="/login" style="color:var(--accent)">Sign in</a>
+      </p>
+    </div>
+  </div>
+  <script src="/static/js/shared.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const err = $("err");
+    function showErr(m) {
+      err.textContent = m;
+      err.classList.add("visible");
+    }
+    function hideErr() {
+      err.classList.remove("visible");
+    }
+    (async function boot() {
+      const t = localStorage.getItem("sms_token");
+      if (t) {
+        try {
+          const u = await SmsApp.me();
+          window.location.href = SmsApp.roleHome(u.role);
+        } catch {
+          SmsApp.setToken(null);
+        }
+      }
+    })();
+    $("btn-up").onclick = async () => {
+      hideErr();
+      try {
+        const body = {
+          email: $("reg-email").value.trim(),
+          password: $("reg-pass").value,
+          full_name: $("reg-name").value.trim() || null,
+          role: $("reg-role").value,
+        };
+        await SmsApp.api("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        alert("Request received. An administrator must approve your account before you can sign in.");
+        window.location.href = "/login";
+      } catch (e) {
+        showErr(e.message || "Registration failed.");
+      }
+    };
+  </script>
+</body>
+</html>

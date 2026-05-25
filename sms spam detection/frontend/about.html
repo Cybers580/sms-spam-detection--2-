@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>About — SMS Guard</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+</head>
+<body>
+  <header class="public-nav">
+    <a class="brand" href="/">SMS Guard</a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/about" class="active" aria-current="page">About</a>
+      <a href="/login">Login</a>
+      <a href="/register" class="nav-cta">Register</a>
+    </nav>
+  </header>
+  <main class="public-main prose-public">
+    <h1>About the project</h1>
+    <p>
+      SMS Guard is a small web platform for <strong>spam vs legitimate</strong> classification of short messages.
+      It pairs classical machine learning (TF–IDF and calibrated logistic regression) with an optional neural model
+      (DistilBERT-style fine-tune) behind a single scoring API.
+    </p>
+    <h2>What you can do here</h2>
+    <ul>
+      <li><strong>Auth</strong> — Register for member or researcher access (admin approval required). <a href="/forgot-password">Forgot password</a> uses a secure reset token; in development, enable <code>LOG_PASSWORD_RESET_LINKS=1</code> to print the link in server logs.</li>
+      <li><strong>Public demo</strong> — Call <code>/api/score</code> or use the lightweight demo page to classify text without logging in.</li>
+      <li><strong>Member area</strong> — Signed-in users get richer results: explanations, phrase highlights, history, and optional OpenAI-assisted wording.</li>
+      <li><strong>Research lab</strong> — Upload labeled CSVs, train Logistic Regression or quick DistilBERT runs, review evaluation bundles, and mark models for admin approval.</li>
+      <li><strong>Admin</strong> — User approvals, audit trails, usage counters, and switching which model artifacts are “production.”</li>
+    </ul>
+    <h2>Technology</h2>
+    <p>
+      Backend: FastAPI, SQLAlchemy, JWT auth. Frontend: static HTML/CSS/JS served from this repo.
+      Optional OpenAI keys power member explanations and chat when configured in <code>.env</code>.
+    </p>
+    <p style="margin-top:2rem">
+      <a href="/" class="btn btn-ghost" style="text-decoration:none;display:inline-block">← Back to home</a>
+    </p>
+  </main>
+</body>
+</html>

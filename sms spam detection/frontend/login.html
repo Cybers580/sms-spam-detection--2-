@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in — SMS Guard</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+</head>
+<body>
+  <header class="public-nav">
+    <a class="brand" href="/">SMS Guard</a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/about">About</a>
+      <a href="/login" class="active" aria-current="page">Login</a>
+      <a href="/register" class="nav-cta">Register</a>
+    </nav>
+  </header>
+  <div class="login-page">
+    <div class="login-hero">
+      <h1>Stop scam texts before they fool you.</h1>
+      <p>
+        A calmer way to check suspicious SMS: clear safe vs spam guidance, plain-language explanations, and tools for your team’s researchers and admins.
+      </p>
+      <div class="hero-badges">
+        <span class="mini-badge">Members</span>
+        <span class="mini-badge">Researchers</span>
+        <span class="mini-badge">Admins</span>
+      </div>
+    </div>
+    <div class="login-panel">
+      <div class="login-card">
+        <h2>Welcome back</h2>
+        <p class="sub">
+          Sign in with email and password. Member and researcher accounts must be <strong>approved by an administrator</strong> before login works.
+        </p>
+        <div id="err" class="err-banner"></div>
+        <form id="form-in" onsubmit="return false">
+          <div class="f-field">
+            <label for="email">Email</label>
+            <input type="email" id="email" autocomplete="username" required />
+          </div>
+          <div class="f-field">
+            <label for="pass">Password</label>
+            <input type="password" id="pass" autocomplete="current-password" required />
+            <p style="margin:0.35rem 0 0;font-size:0.82rem"><a href="/forgot-password" style="color:var(--accent)">Forgot password?</a></p>
+          </div>
+          <button type="button" class="btn btn-primary btn-full" id="btn-in">Sign in</button>
+        </form>
+        <p class="hint-login" style="margin-top:1.25rem">
+          Need an account? <a href="/register" style="color:var(--accent)">Register</a>
+        </p>
+      </div>
+    </div>
+  </div>
+  <script src="/static/js/shared.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const err = $("err");
+    function showErr(m) {
+      err.textContent = m;
+      err.classList.add("visible");
+    }
+    function hideErr() {
+      err.classList.remove("visible");
+    }
+
+    (async function boot() {
+      const t = localStorage.getItem("sms_token");
+      if (t) {
+        try {
+          const u = await SmsApp.me();
+          window.location.href = SmsApp.roleHome(u.role);
+        } catch {
+          SmsApp.setToken(null);
+        }
+      }
+    })();
+
+    $("btn-in").onclick = async () => {
+      hideErr();
+      try {
+        const body = { email: $("email").value.trim(), password: $("pass").value };
+        const tok = await SmsApp.api("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        SmsApp.setToken(tok.access_token);
+        const u = await SmsApp.me();
+        window.location.href = SmsApp.roleHome(u.role);
+      } catch (e) {
+        let m = e.message || "Sign-in failed.";
+        if (m.includes("pending admin approval")) {
+          m =
+            "Your account is waiting for administrator approval. You will be able to sign in once an admin activates your member or researcher profile.";
+        }
+        showErr(m);
+      }
+    };
+  </script>
+</body>
+</html>

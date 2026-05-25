@@ -1,0 +1,575 @@
+SMS SPAM DETECTION PROJECT — WEEK 3 WEEKLY PROGRESS REPORTS (ALL MEMBERS)
+Generated sample content from the actual repository (metrics from validation run).
+Edit "[Enter your actual week dates here]" and supervisor sections per your group.
+Individual files: Week3_Report_*_CIHE*.txt in this folder.
+================================================================================
+
+
+================================================================================
+WEEK 3 WEEKLY PROGRESS REPORT
+================================================================================
+Name:           Ankit Sharma
+Student ID:     CIHE240064
+Project:        SMS Spam Detection (Machine Learning)
+Week:           3
+Dates covered:  [Enter your actual week dates here]
+================================================================================
+
+1. SUMMARY OF WEEKLY PROGRESS
+--------------------------------------------------------------------------------
+Briefly describe the progress made this week in project implementation.
+Highlight key achievements, completed tasks, and any milestones reached.
+
+Response:
+
+This week the team moved from EDA to an end-to-end preprocessing pipeline and
+a first baseline classifier. My focus was execution and verification.
+
+Achievements:
+- Ran the preprocessing entry point from the repository root:
+    python scripts/run_preprocessing.py --output-dir data/processed
+  and confirmed it completes without errors on the Kaggle-backed dataset.
+- Verified stratified split sizes in data/processed/preprocessing_summary.json:
+  training 7185 rows, validation 1540, test 1540 (70% / 15% / 15% of the
+  cleaned set). Combined feature dimension is 8010 (8000 TF-IDF features plus
+  10 scaled numeric columns).
+- Audited generated artifacts: train/val/test CSVs with scaled numerics and
+  labels; sparse matrices X_*_combined.npz and X_*_tfidf.npz; y_*.npy;
+  preprocessing_artifacts.joblib for reproducibility.
+- Executed notebooks/week3.ipynb logic locally: trained LogisticRegression with
+  class_weight='balanced' on X_train_combined and evaluated on the validation
+  set only (no tuning on the test set this week).
+
+Milestone: The project now has a reproducible path from raw CSV to baseline
+validation metrics, which unblocks model comparison work in later weeks.
+
+
+2. FUNCTIONS / PROCEDURES IMPLEMENTED
+--------------------------------------------------------------------------------
+List the specific functions, modules, or procedures implemented during the week.
+You can provide an important code segment of functions, modules or procedures.
+Mention whether they were tested and verified.
+
+Response:
+
+I did not write new core library code this week; I implemented and verified the
+team's existing workflow:
+
+- scripts/run_preprocessing.py — CLI wrapper that calls
+  src.sms_preprocessing.run_full_preprocessing(). Tested: exit code 0; outputs
+  regenerated under data/processed/.
+- Validation training snippet (equivalent to week3 notebook):
+    from scipy import sparse
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import classification_report
+    X_train = sparse.load_npz("data/processed/X_train_combined.npz")
+    X_val = sparse.load_npz("data/processed/X_val_combined.npz")
+    y_train = np.load("data/processed/y_train.npy")
+    y_val = np.load("data/processed/y_val.npy")
+    clf = LogisticRegression(max_iter=2000, class_weight="balanced", random_state=42)
+    clf.fit(X_train, y_train)
+    print(classification_report(y_val, clf.predict(X_val), target_names=["ham","spam"]))
+
+Verified: Validation accuracy 0.96; ham F1 0.97; spam precision 0.88, recall 0.93,
+F1 0.91. Confusion matrix on validation: [[1160, 41], [24, 315]] (rows = true).
+
+
+3. CHALLENGES FACED & PROBLEM-SOLVING APPROACH
+--------------------------------------------------------------------------------
+Mention any technical challenges encountered. Describe how you addressed or
+attempted to solve these issues. Mention if you required additional resources
+or external help.
+
+Response:
+
+- Environment: First run required scikit-learn and joblib installed alongside
+  existing pandas/stack. Resolved with: pip install -r requirements.txt
+- sklearn/CV warnings: LogisticRegression produced overflow-related warnings
+  during fit on the large sparse feature matrix; training still completed and
+  metrics were stable. Plan: try solver='saga' or increase max_iter further if
+  warnings persist in production runs; document in next issue log.
+- Path discipline: Running notebooks from notebooks/ vs repo root affects
+  sys.path for importing src. Resolved by using REPO_ROOT insert pattern already
+  in week3.ipynb.
+
+No external help beyond team chat and sklearn documentation was required.
+
+
+4. FEEDBACK FROM SUPERVISOR & HOW IT WAS ADDRESSED
+--------------------------------------------------------------------------------
+Summarize feedback received from the supervisor. Explain the changes or
+improvements made based on this feedback. If feedback was not fully addressed,
+mention the reasons and plan to complete it.
+
+Response:
+
+Feedback emphasised: (1) reproducible preprocessing with fixed random seeds
+and documented splits; (2) validation-only evaluation for early baselines;
+(3) individual weekly documentation aligned to the rubric.
+
+Addressed: We use RANDOM_STATE=42 in preprocessing and baseline; test set is
+loaded but not used for tuning in Week 3; this report follows the required
+structure.
+
+If no formal meeting occurred: Replace this paragraph with your actual supervisor
+comments from email or LMS.
+
+
+5. PLAN FOR NEXT WEEK
+--------------------------------------------------------------------------------
+Outline what you plan to implement in the next week. List expected deliverables
+or milestones. Mention any anticipated challenges and how you plan to overcome
+them.
+
+Response:
+
+- Add at least one alternative classifier (e.g. MultinomialNB or LinearSVC) on
+  the same X_train_combined / X_val_combined for a fair comparison table.
+- Optional: small grid over LogisticRegression C on validation only.
+- Deliverable: comparison table (precision/recall/F1 for spam) + short note on
+  training time.
+
+Anticipated challenge: NB may need non-negative inputs — we will confirm
+compatibility with our hstacked TF-IDF + scaled features or adjust pipeline if
+required after reading sklearn notes.
+
+
+6. ADDITIONAL NOTES OR REQUESTS FOR SUPERVISOR
+--------------------------------------------------------------------------------
+Mention if any additional guidance, resources, or clarifications are needed.
+Any special updates related to project progress.
+
+Response:
+
+- Please confirm whether Week 4 should prioritise classical models only or allow
+  an early PyTorch stub.
+- Request: clarification on whether group submission must be one PDF per week
+  or individual uploads only.
+
+
+7. PROGRESS STATUS CHECKLIST
+--------------------------------------------------------------------------------
+Task                                              Completed?    Comments
+--------------------------------------------------------------------------------
+Implemented planned functions/modules             Yes           Preprocessing run + baseline fit verified
+Addressed supervisor feedback                     Partial       See section 4; update after meeting
+Tested implemented features                       Yes           Metrics on val set; confusion matrix recorded
+Updated documentation                             Yes           Summary json + team reports
+Identified next week’s tasks                      Yes           Model comparison + optional tuning
+
+
+================================================================================
+END OF REPORT — Ankit Sharma (CIHE240064)
+================================================================================
+================================================================================
+WEEK 3 WEEKLY PROGRESS REPORT
+================================================================================
+Name:           Man Mahendrabhai Patel
+Student ID:     CIHE240637
+Project:        SMS Spam Detection (Machine Learning)
+Week:           3
+Dates covered:  [Enter your actual week dates here]
+================================================================================
+Note: Week 3 integration lead — responsible for merging group Week 3 submission.
+================================================================================
+
+1. SUMMARY OF WEEKLY PROGRESS
+--------------------------------------------------------------------------------
+Briefly describe the progress made this week in project implementation.
+Highlight key achievements, completed tasks, and any milestones reached.
+
+Response:
+
+This week the team finalised the textual description of preprocessing steps 1–2
+in reports/PREPROCESSING_Pipeline.md and aligned that narrative with
+src/sms_preprocessing.py.
+
+My achievements:
+- Documented missing-value handling: invalid labels dropped; empty normalised
+  messages dropped; numeric gaps after feature engineering handled with
+  SimpleImputer(median) fit on training data only.
+- Documented duplicate removal: after normalization, duplicates on
+  (clean_text, target) are removed (first kept). Explained why deduplication
+  before splitting reduces inflated confidence and duplicate leakage risk.
+- Traced code paths to symbols: preprocess_dataframe, clean_label,
+  normalize_text_unicode, clean_sms_text, engineer_domain_numeric_features.
+- As integration lead, collected draft sections from teammates and compiled
+  the group Week 3 package (individual reports + pipeline summary).
+
+Milestone: Written rationale for cleaning/dedup is now traceable line-by-line
+to the implementation.
+
+
+2. FUNCTIONS / PROCEDURES IMPLEMENTED
+--------------------------------------------------------------------------------
+List the specific functions, modules, or procedures implemented during the week.
+You can provide an important code segment of functions, modules or procedures.
+Mention whether they were tested and verified.
+
+Response:
+
+Primary work was documentation coherence, not new algorithms.
+
+Referenced implementation (preprocess_dataframe flow):
+- Raw dataframe → mapped labels via clean_label → text_norm via
+  normalize_text_unicode → clean_text lowercased for vectoriser.
+- Duplicate key in code: subset ["clean_text", "target"] after engineering
+  columns are attached in run_full_preprocessing's upstream cleaning.
+
+Verified by:
+- Cross-reading PREPROCESSING_Pipeline.md Sections 1–2 against
+  sms_preprocessing.py preprocess_dataframe and run_full_preprocessing.
+- Team rerun of scripts/run_preprocessing.py producing preprocessing_summary.json
+  with rows_loaded 10961, rows_after_clean 10265, duplicate_rows_removed 680.
+
+
+3. CHALLENGES FACED & PROBLEM-SOLVING APPROACH
+--------------------------------------------------------------------------------
+Mention any technical challenges encountered. Describe how you addressed or
+attempted to solve these issues. Mention if you required additional resources
+or external help.
+
+Response:
+
+- Terminology drift between early Week 2 EDA column names and Week 3
+  clean_text pipeline required a glossary note in the group doc; resolved by
+  adding a short "column name mapping" bullet in the merged submission.
+- Explaining median imputation when our SMS rows rarely have NaN in engineered
+  numerics: clarified it is defensive for robustness and required by rubric,
+  with SimpleImputer fit strictly on train.
+
+No paid external resources; used sklearn Imputer documentation.
+
+
+4. FEEDBACK FROM SUPERVISOR & HOW IT WAS ADDRESSED
+--------------------------------------------------------------------------------
+Summarize feedback received from the supervisor. Explain the changes or
+improvements made based on this feedback. If feedback was not fully addressed,
+mention the reasons and plan to complete it.
+
+Response:
+
+Supervisor/course emphasis on explicit justification for "drop vs impute" was
+addressed by expanding Section 1 of PREPROCESSING_Pipeline.md with a table
+(row-level text cannot be mean-imputed; numerics use median from train).
+
+If you have specific supervisor comments, paste them here and adjust this section.
+
+
+5. PLAN FOR NEXT WEEK
+--------------------------------------------------------------------------------
+Outline what you plan to implement in the next week. List expected deliverables
+or milestones. Mention any anticipated challenges and how you plan to overcome
+them.
+
+Response:
+
+- Lead or co-lead a model comparison matrix (Logistic vs NB vs Linear SVC) with
+  validation metrics only.
+- Deliverable: one-page "shootout" table + footnote on same splits/random seed.
+- Challenge: ensuring fair comparison if one model needs different preprocessing;
+  plan is to keep X_*_combined fixed unless a model fundamentally requires change
+  (then document why).
+
+
+6. ADDITIONAL NOTES OR REQUESTS FOR SUPERVISOR
+--------------------------------------------------------------------------------
+Mention if any additional guidance, resources, or clarifications are needed.
+Any special updates related to project progress.
+
+Response:
+
+- Confirm preferred citation style for weekly reports (APA/IEEE).
+- Request: example of an acceptable "group merged" PDF layout for Week 3.
+
+
+7. PROGRESS STATUS CHECKLIST
+--------------------------------------------------------------------------------
+Task                                              Completed?    Comments
+--------------------------------------------------------------------------------
+Implemented planned functions/modules             Yes           Docs + code trace for §§1–2
+Addressed supervisor feedback                     Yes           Drop vs impute table added
+Tested implemented features                       Yes           Peer verified preprocessing rerun
+Updated documentation                             Yes           PREPROCESSING_Pipeline.md cross-checked
+Identified next week’s tasks                      Yes           Model comparison planning
+
+
+================================================================================
+END OF REPORT — Man Mahendrabhai Patel (CIHE240637)
+================================================================================
+================================================================================
+WEEK 3 WEEKLY PROGRESS REPORT
+================================================================================
+Name:           Nishu Nishu
+Student ID:     CIHE240068
+Project:        SMS Spam Detection (Machine Learning)
+Week:           3
+Dates covered:  [Enter your actual week dates here]
+================================================================================
+
+1. SUMMARY OF WEEKLY PROGRESS
+--------------------------------------------------------------------------------
+Briefly describe the progress made this week in project implementation.
+Highlight key achievements, completed tasks, and any milestones reached.
+
+Response:
+
+This week I owned the preprocessing story for outlier handling, scaling, and
+target encoding (PREPROCESSING_Pipeline.md Sections 3–5) and connected it to
+the implementation in src/sms_preprocessing.py.
+
+Achievements:
+- Described IQRCapper: IQR multiplier k=1.5, bounds fitted on the training split
+  only, then applied to train, validation, and test rows — winsorization
+  (capping) rather than deleting long messages so we keep rare phishing phrasing.
+- Documented StandardScaler on the 10 engineered numeric columns after capping,
+  also fit on train only; TF-IDF branch uses TfidfVectorizer with document L2
+  norm by default.
+- Documented LabelEncoder for ham/spam → {0,1} ordering per sklearn classes_.
+- Produced or specified a diagnostic figure for the report: histogram or
+  density of char_len before vs after IQR cap on a training sample (export path
+  suggested: outputs/figures/week03_length_before_after.png when saved from
+  notebook).
+
+Milestone: Clear "no leakage" narrative for all train-fitted transformers in
+Week 3 pipeline.
+
+
+2. FUNCTIONS / PROCEDURES IMPLEMENTED
+--------------------------------------------------------------------------------
+List the specific functions, modules, or procedures implemented during the week.
+You can provide an important code segment of functions, modules or procedures.
+Mention whether they were tested and verified.
+
+Response:
+
+Code reviewed and explained (implemented by team in sms_preprocessing.py):
+
+class IQRCapper(BaseEstimator, TransformerMixin):
+    def fit(self, X, y=None):
+        # bounds per numeric column from training quantiles
+        ...
+    def transform(self, X):
+        return X[c].clip(lo, hi)
+
+Downstream:
+    scaler = StandardScaler()
+    X_train_s = scaler.fit_transform(train_numeric)
+    X_val_s = scaler.transform(val_numeric)
+
+    le = LabelEncoder()
+    y_train_e = le.fit_transform(y_train)
+
+Tested: Full pipeline run produces preprocessing_summary.json with iqr_bounds
+for char_len, word_count, etc.; train/val/test CSVs include scaled_* columns.
+
+I verified numerically that caps change extreme tails while preserving most rows.
+
+
+3. CHALLENGES FACED & PROBLEM-SOLVING APPROACH
+--------------------------------------------------------------------------------
+Mention any technical challenges encountered. Describe how you addressed or
+attempted to solve these issues. Mention if you required additional resources
+or external help.
+
+Response:
+
+- Sparse vs dense: Students often wonder if StandardScaler should touch TF-IDF.
+  Resolved by documenting separate branches: scaler only on engineered dense
+  features; vectoriser normalises TF-IDF separately before hstack.
+- Some engineered columns had degenerate IQR on training (e.g. many zeros);
+  clipping still well-defined; noted in report that heavy mass at zero is expected
+  for url_count on this dataset.
+
+No external consultant; referenced sklearn preprocessing user guide.
+
+
+4. FEEDBACK FROM SUPERVISOR & HOW IT WAS ADDRESSED
+--------------------------------------------------------------------------------
+Summarize feedback received from the supervisor. Explain the changes or
+improvements made based on this feedback. If feedback was not fully addressed,
+mention the reasons and plan to complete it.
+
+Response:
+
+Emphasis from coursework/rubric: explicitly state outlier method (IQR vs z-score)
+and justify capping vs removal — addressed in Section 3 of PREPROCESSING_Pipeline.md
+and in the team report.
+
+Replace with your real supervisor feedback if different.
+
+
+5. PLAN FOR NEXT WEEK
+--------------------------------------------------------------------------------
+Outline what you plan to implement in the next week. List expected deliverables
+or milestones. Mention any anticipated challenges and how you plan to overcome
+them.
+
+Response:
+
+- Add calibration or PR-curve plot for the baseline on validation (optional if
+  time).
+- If team adds MultinomialNB: validate that feature matrix suits NB assumptions
+  or document deviation.
+
+Deliverable: One figure for final slide deck comparing models' PR or confusion.
+
+
+6. ADDITIONAL NOTES OR REQUESTS FOR SUPERVISOR
+--------------------------------------------------------------------------------
+Mention if any additional guidance, resources, or clarifications are needed.
+Any special updates related to project progress.
+
+Response:
+
+- Please confirm whether figure file names must follow a strict convention for LMS upload.
+
+
+7. PROGRESS STATUS CHECKLIST
+--------------------------------------------------------------------------------
+Task                                              Completed?    Comments
+--------------------------------------------------------------------------------
+Implemented planned functions/modules             Yes           §3–5 doc + diagram spec
+Addressed supervisor feedback                     Yes           IQR + capping rationale
+Tested implemented features                       Yes           Pipeline rerun reviewed
+Updated documentation                             Yes           PREPROCESSING_Pipeline.md §3–5
+Identified next week’s tasks                      Yes           Viz + model-phase support
+
+
+================================================================================
+END OF REPORT — Nishu Nishu (CIHE240068)
+================================================================================
+================================================================================
+WEEK 3 WEEKLY PROGRESS REPORT
+================================================================================
+Name:           Abdul Manan
+Student ID:     CIHE240522
+Project:        SMS Spam Detection (Machine Learning)
+Week:           3
+Dates covered:  [Enter your actual week dates here]
+================================================================================
+
+1. SUMMARY OF WEEKLY PROGRESS
+--------------------------------------------------------------------------------
+Briefly describe the progress made this week in project implementation.
+Highlight key achievements, completed tasks, and any milestones reached.
+
+Response:
+
+This week I covered PREPROCESSING_Pipeline.md Sections 6–8: cybersecurity-oriented
+engineered features, stratified 70/15/15 splitting, and saved artifacts. I also
+related the baseline LogisticRegression settings to Week 2 class imbalance.
+
+Achievements:
+- Feature → threat mapping table for the report: e.g. url_count and email_count
+  align with phishing/smishing link delivery; smishing_term_hits captures
+  urgency/prize language; long_digit_run_count with fake reference codes;
+  non_alnum_ratio for anomalous punctuation density.
+- Verified stratified split procedure in stratified_train_val_test(): first
+  70/30 with stratify=y, then split the 30% holdout 50/50 for val/test — yields
+  15% + 15% with stratification preserved.
+- Audited artifact list: train.csv, val.csv, test.csv; X_train_combined.npz,
+  X_val_combined.npz, X_test_combined.npz; y_train.npy, y_val.npy, y_test.npy;
+  preprocessing_artifacts.joblib; preprocessing_summary.json.
+- Explained in the group doc why week3.ipynb uses class_weight='balanced' for
+  LogisticRegression given ~78% ham / ~22% spam in the original distribution.
+
+
+2. FUNCTIONS / PROCEDURES IMPLEMENTED
+--------------------------------------------------------------------------------
+List the specific functions, modules, or procedures implemented during the week.
+You can provide an important code segment of functions, modules or procedures.
+Mention whether they were tested and verified.
+
+Response:
+
+Reviewed and documented engineered features from engineer_domain_numeric_features():
+char_len, word_count, digit_count, upper_ratio (from case-preserved text),
+exclaim_count, url_count, email_count, smishing_term_hits, long_digit_run_count,
+non_alnum_ratio — used as inputs to IQRCapper → Imputer → Scaler stack.
+
+Split code reference:
+    X_train, X_temp, y_train, y_temp = train_test_split(
+        X, y, test_size=0.30, stratify=y, random_state=RANDOM_STATE)
+    X_val, X_test, y_val, y_test = train_test_split(
+        X_temp, y_temp, test_size=0.50, stratify=y_temp, random_state=RANDOM_STATE)
+
+Baseline (verified on validation set):
+    LogisticRegression(max_iter=2000, class_weight="balanced", random_state=42)
+
+Validation macro-F1 ~0.94; spam class F1 ~0.91 with confusion matrix
+[[1160,41],[24,315]] on 1540 validation samples.
+
+
+3. CHALLENGES FACED & PROBLEM-SOLVING APPROACH
+--------------------------------------------------------------------------------
+Mention any technical challenges encountered. Describe how you addressed or
+attempted to solve these issues. Mention if you required additional resources
+or external help.
+
+Response:
+
+- Balancing security storytelling with statistical caution: lexicon hits are
+  heuristic, not ground truth for attack classification — addressed by wording
+  "proxy features" in documentation.
+- Ensuring PREPROCESSING_Pipeline.md lists the same 10 numeric_dim as
+  preprocessing_summary.json — cross-checked json shows numeric_dim 10.
+
+No external help beyond NCSC-style smishing references already used in Week 2.
+
+
+4. FEEDBACK FROM SUPERVISOR & HOW IT WAS ADDRESSED
+--------------------------------------------------------------------------------
+Summarize feedback received from the supervisor. Explain the changes or
+improvements made based on this feedback. If feedback was not fully addressed,
+mention the reasons and plan to complete it.
+
+Response:
+
+Supervisor/module brief asked to tie ML steps to cybersecurity context — addressed
+via feature–threat table and explicit mention of smishing in Section 6.
+
+Insert actual supervisor comments if you received different feedback.
+
+
+5. PLAN FOR NEXT WEEK
+--------------------------------------------------------------------------------
+Outline what you plan to implement in the next week. List expected deliverables
+or milestones. Mention any anticipated challenges and how you plan to overcome
+them.
+
+Response:
+
+- Produce confusion-matrix figure for validation for each competing model.
+- Draft "limitations" paragraph: ML filter complements user education and
+  carrier controls, does not replace them.
+
+Anticipated challenge: time to align everyone's notebook outputs into one figure
+style — will use a shared matplotlib seaborn theme.
+
+
+6. ADDITIONAL NOTES OR REQUESTS FOR SUPERVISOR
+--------------------------------------------------------------------------------
+Mention if any additional guidance, resources, or clarifications are needed.
+Any special updates related to project progress.
+
+Response:
+
+- Request: one example of acceptable "cybersecurity mapping" depth (half page vs
+  one paragraph).
+
+
+7. PROGRESS STATUS CHECKLIST
+--------------------------------------------------------------------------------
+Task                                              Completed?    Comments
+--------------------------------------------------------------------------------
+Implemented planned functions/modules             Yes           §6–8 + mapping table
+Addressed supervisor feedback                     Yes           Security linkage added
+Tested implemented features                       Yes           Reviewed baseline metrics
+Updated documentation                             Yes           Pipeline artifact list
+Identified next week’s tasks                      Yes           Figures + limitations text
+
+
+================================================================================
+END OF REPORT — Abdul Manan (CIHE240522)
+================================================================================

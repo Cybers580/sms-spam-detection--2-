@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SMS platform</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <style>
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .tab { padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid var(--border); background: #121a26; color: var(--muted); cursor: pointer; font-family: var(--font); }
+    .tab.active { color: var(--text); border-color: var(--accent); background: rgba(61,139,253,0.12); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    table.simple { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    table.simple th, table.simple td { border: 1px solid var(--border); padding: 0.35rem 0.5rem; text-align: left; }
+    pre.raw { white-space: pre-wrap; font-size: 0.75rem; max-height: 240px; overflow: auto; background: #121a26; padding: 0.5rem; border-radius: 6px; }
+    .rowgap { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin: 0.4rem 0; }
+    input[type="text"], input[type="password"], input[type="email"], input[type="number"] {
+      padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid var(--border); background: #121a26; color: var(--text); font-family: var(--font); min-width: 200px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <h1>SMS spam platform</h1>
+      <p class="sub">Roles: <strong>Admin</strong> (users + production model), <strong>Researcher</strong> (data + training), <strong>User</strong> (check SMS + explanation).</p>
+      <p id="auth-status" class="health">Not signed in</p>
+    </header>
+
+    <div class="card" id="auth-card">
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="login">Login</button>
+        <button type="button" class="tab" data-tab="register">Register</button>
+      </div>
+      <div id="panel-login" class="panel active">
+        <div class="rowgap">
+          <input type="email" id="li-email" placeholder="email" />
+          <input type="password" id="li-pass" placeholder="password" />
+          <button type="button" class="btn primary" id="btn-login">Sign in</button>
+        </div>
+      </div>
+      <div id="panel-register" class="panel">
+        <div class="rowgap">
+          <input type="email" id="reg-email" placeholder="email" />
+          <input type="password" id="reg-pass" placeholder="password (8+ chars)" />
+          <input type="text" id="reg-name" placeholder="full name" />
+          <select id="reg-role" style="padding:0.4rem;border-radius:6px;background:#121a26;color:var(--text);border:1px solid var(--border);">
+            <option value="user">Normal user</option>
+            <option value="researcher">Researcher</option>
+          </select>
+          <button type="button" class="btn primary" id="btn-register">Request account</button>
+        </div>
+        <p class="hint">New accounts stay <strong>pending</strong> until an admin approves (except seeded admin via <code>ADMIN_EMAIL</code>).</p>
+      </div>
+    </div>
+
+    <div class="tabs" id="role-tabs" style="margin-top:1.5rem;display:none;">
+      <button type="button" class="tab active" data-rtab="user">User — check SMS</button>
+      <button type="button" class="tab" data-rtab="researcher" id="rtab-researcher" style="display:none;">Researcher</button>
+      <button type="button" class="tab" data-rtab="admin" id="rtab-admin" style="display:none;">Admin</button>
+      <button type="button" class="btn ghost" id="btn-logout">Sign out</button>
+    </div>
+
+    <div class="card panel active" id="pan-user" style="display:none;">
+      <h2 class="result-title">Check SMS</h2>
+      <textarea id="user-sms" rows="5" maxlength="8000" placeholder="Paste SMS…"></textarea>
+      <div class="actions"><button type="button" class="btn primary" id="btn-user-check">Classify + explain</button></div>
+      <pre class="raw" id="user-out"></pre>
+      <h3 class="result-title">History</h3>
+      <button type="button" class="btn ghost" id="btn-history">Refresh history</button>
+      <div id="hist-box"></div>
+    </div>
+
+    <div class="card" id="pan-researcher" style="display:none;">
+      <h2 class="result-title">Upload dataset (CSV)</h2>
+      <div class="rowgap">
+        <input type="file" id="ds-file" accept=".csv" />
+        <input type="text" id="ds-textcol" value="text" placeholder="text column" />
+        <input type="text" id="ds-labelcol" value="target" placeholder="label column" />
+        <button type="button" class="btn primary" id="btn-upload">Upload</button>
+      </div>
+      <h3 class="result-title">Train</h3>
+      <div class="rowgap">
+        <input type="number" id="tr-ds" placeholder="dataset id" />
+        <button type="button" class="btn primary" id="btn-train-lr">Train LR (+ calibration)</button>
+        <button type="button" class="btn primary" id="btn-train-hf">Train DistilBERT (quick)</button>
+      </div>
+      <p class="hint">DistilBERT run can take several minutes and uses GPU/MPS if available.</p>
+      <h3 class="result-title">Experiments</h3>
+      <button type="button" class="btn ghost" id="btn-exp-list">List</button>
+      <input type="number" id="exp-detail-id" placeholder="experiment id" />
+      <button type="button" class="btn ghost" id="btn-exp-detail">Details</button>
+      <button type="button" class="btn ghost" id="btn-exp-insights">Insights (FP/FN / terms)</button>
+      <pre class="raw" id="researcher-out"></pre>
+    </div>
+
+    <div class="card" id="pan-admin" style="display:none;">
+      <h2 class="result-title">Users</h2>
+      <button type="button" class="btn ghost" id="btn-admin-users">Load users</button>
+      <div id="admin-users"></div>
+      <h3 class="result-title">Statistics</h3>
+      <button type="button" class="btn ghost" id="btn-admin-stats">Load stats</button>
+      <pre class="raw" id="admin-stats"></pre>
+      <h3 class="result-title">Activate production model</h3>
+      <div class="rowgap">
+        <input type="number" id="act-exp" placeholder="experiment id" />
+        <button type="button" class="btn primary" id="btn-activate">Set production from experiment</button>
+      </div>
+      <pre class="raw" id="admin-act-out"></pre>
+    </div>
+
+    <footer class="footer">
+      <span>Health: <a href="/api/health" style="color:var(--muted)">/api/health</a></span>
+      <span>Configure <code>OPENAI_API_KEY</code> in <code>.env</code> for explanations</span>
+    </footer>
+  </div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let token = localStorage.getItem("sms_token");
+    let me = null;
+
+    function authHeaders() {
+      return token ? { Authorization: "Bearer " + token } : {};
+    }
+
+    async function api(path, opts = {}) {
+      const r = await fetch(path, {
+        ...opts,
+        headers: { ...(opts.headers || {}), ...authHeaders() },
+      });
+      const text = await r.text();
+      let data;
+      try { data = JSON.parse(text); } catch { data = text; }
+      if (!r.ok) throw new Error(typeof data === "object" && data.detail ? JSON.stringify(data.detail) : text);
+      return data;
+    }
+
+    function setAuth(tok, user) {
+      token = tok;
+      if (tok) localStorage.setItem("sms_token", tok);
+      else localStorage.removeItem("sms_token");
+      me = user || null;
+      updateChrome();
+    }
+
+    function updateChrome() {
+      const st = $("auth-status");
+      const rt = $("role-tabs");
+      const panU = $("pan-user");
+      if (!token || !me) {
+        st.textContent = "Not signed in";
+        st.className = "health";
+        rt.style.display = "none";
+        panU.style.display = "none";
+        $("pan-researcher").style.display = "none";
+        $("pan-admin").style.display = "none";
+        return;
+      }
+      st.textContent = "Signed in: " + me.email + " (" + me.role + (me.is_approved ? "" : ", pending") + ")";
+      st.className = "health ok";
+      rt.style.display = "flex";
+      $("rtab-researcher").style.display = (me.role === "researcher" || me.role === "admin") ? "inline-block" : "none";
+      $("rtab-admin").style.display = me.role === "admin" ? "inline-block" : "none";
+      panU.style.display = "block";
+    }
+
+    async function refreshMe() {
+      if (!token) return;
+      try {
+        me = await api("/api/auth/me");
+        updateChrome();
+      } catch {
+        setAuth(null, null);
+      }
+    }
+
+    document.querySelectorAll(".tab[data-tab]").forEach((t) => {
+      t.addEventListener("click", () => {
+        document.querySelectorAll(".tab[data-tab]").forEach((x) => x.classList.remove("active"));
+        t.classList.add("active");
+        document.querySelectorAll("#auth-card .panel").forEach((p) => p.classList.remove("active"));
+        $("panel-" + t.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.querySelectorAll(".tab[data-rtab]").forEach((t) => {
+      if (t.id === "btn-logout") return;
+      t.addEventListener("click", () => {
+        if (t.dataset.rtab) showRolePanel(t.dataset.rtab);
+      });
+    });
+
+    function showRolePanel(name) {
+      document.querySelectorAll("#role-tabs .tab[data-rtab]").forEach((x) => x.classList.remove("active"));
+      const tab = document.querySelector(`#role-tabs .tab[data-rtab="${name}"]`);
+      if (tab) tab.classList.add("active");
+      $("pan-user").style.display = name === "user" ? "block" : "none";
+      $("pan-researcher").style.display = name === "researcher" ? "block" : "none";
+      $("pan-admin").style.display = name === "admin" ? "block" : "none";
+    }
+
+    $("btn-login").onclick = async () => {
+      try {
+        const body = { email: $("li-email").value.trim(), password: $("li-pass").value };
+        const tok = await api("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        setAuth(tok.access_token, null);
+        await refreshMe();
+        showRolePanel("user");
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-register").onclick = async () => {
+      try {
+        const body = {
+          email: $("reg-email").value.trim(),
+          password: $("reg-pass").value,
+          full_name: $("reg-name").value.trim() || null,
+          role: $("reg-role").value,
+        };
+        await api("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        alert("Registered. Wait for admin approval, then login.");
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-logout").onclick = () => { setAuth(null, null); };
+
+    $("btn-user-check").onclick = async () => {
+      try {
+        const out = await api("/api/me/check-sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: $("user-sms").value }),
+        });
+        $("user-out").textContent = JSON.stringify(out, null, 2);
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-history").onclick = async () => {
+      try {
+        const rows = await api("/api/me/history");
+        $("hist-box").innerHTML = "<table class='simple'><tr><th>when</th><th>label</th><th>risk</th><th>preview</th></tr>" +
+          rows.map((r) => `<tr><td>${r.created_at}</td><td>${r.label}</td><td>${r.risk_level}</td><td>${(r.text_preview || "").slice(0,80)}</td></tr>`).join("") + "</table>";
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-upload").onclick = async () => {
+      const f = $("ds-file").files[0];
+      if (!f) return alert("Choose CSV");
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("text_column", $("ds-textcol").value || "text");
+      fd.append("label_column", $("ds-labelcol").value || "target");
+      try {
+        const out = await fetch("/api/researcher/datasets", { method: "POST", headers: authHeaders(), body: fd }).then(async (r) => {
+          const t = await r.text();
+          if (!r.ok) throw new Error(t);
+          return JSON.parse(t);
+        });
+        $("researcher-out").textContent = JSON.stringify(out, null, 2);
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-train-lr").onclick = async () => {
+      try {
+        const out = await api("/api/researcher/experiments/train-lr", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dataset_id: Number($("tr-ds").value), name: "lr_web" }),
+        });
+        $("researcher-out").textContent = JSON.stringify(out, null, 2);
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-train-hf").onclick = async () => {
+      try {
+        const out = await api("/api/researcher/experiments/train-distilbert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dataset_id: Number($("tr-ds").value), name: "hf_web", max_train: 600, epochs: 1 }),
+        });
+        $("researcher-out").textContent = JSON.stringify(out, null, 2);
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-exp-list").onclick = async () => {
+      try {
+        const rows = await api("/api/researcher/experiments");
+        $("researcher-out").textContent = JSON.stringify(rows, null, 2);
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-exp-detail").onclick = async () => {
+      try {
+        const id = $("exp-detail-id").value;
+        const out = await api("/api/researcher/experiments/" + id);
+        $("researcher-out").textContent = JSON.stringify(out, null, 2);
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-exp-insights").onclick = async () => {
+      try {
+        const id = $("exp-detail-id").value;
+        const out = await api("/api/researcher/experiments/" + id + "/insights");
+        $("researcher-out").textContent = JSON.stringify(out, null, 2);
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-admin-users").onclick = async () => {
+      try {
+        const rows = await api("/api/admin/users");
+        $("admin-users").innerHTML = "<table class='simple'><tr><th>id</th><th>email</th><th>role</th><th>approved</th><th>active</th><th>actions</th></tr>" +
+          rows.map((u) => `<tr><td>${u.id}</td><td>${u.email}</td><td>${u.role}</td><td>${u.is_approved}</td><td>${u.is_active}</td><td>
+            <button class='btn ghost' data-approve='${u.id}'>Approve</button>
+            <button class='btn ghost' data-ban='${u.id}'>Deactivate</button>
+          </td></tr>`).join("") + "</table>";
+        $("admin-users").querySelectorAll("[data-approve]").forEach((b) => {
+          b.onclick = async () => {
+            await api("/api/admin/users/" + b.dataset.approve, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_approved: true }) });
+            $("btn-admin-users").click();
+          };
+        });
+        $("admin-users").querySelectorAll("[data-ban]").forEach((b) => {
+          b.onclick = async () => {
+            if (!confirm("Deactivate user?")) return;
+            await api("/api/admin/users/" + b.dataset.ban, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: false }) });
+            $("btn-admin-users").click();
+          };
+        });
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-admin-stats").onclick = async () => {
+      try {
+        $("admin-stats").textContent = JSON.stringify(await api("/api/admin/stats"), null, 2);
+      } catch (e) { alert(e.message); }
+    };
+
+    $("btn-activate").onclick = async () => {
+      try {
+        const out = await api("/api/admin/production-model", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ experiment_id: Number($("act-exp").value) }),
+        });
+        $("admin-act-out").textContent = JSON.stringify(out, null, 2);
+      } catch (e) { alert(e.message); }
+    };
+
+    refreshMe();
+  </script>
+</body>
+</html>

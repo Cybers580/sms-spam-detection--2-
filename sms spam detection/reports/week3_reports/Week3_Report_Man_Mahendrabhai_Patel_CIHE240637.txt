@@ -1,0 +1,136 @@
+================================================================================
+WEEK 3 WEEKLY PROGRESS REPORT
+================================================================================
+Name:           Man Mahendrabhai Patel
+Student ID:     CIHE240637
+Project:        SMS Spam Detection (Machine Learning)
+Week:           3
+Dates covered:  [Enter your actual week dates here]
+================================================================================
+Note: Week 3 integration lead — responsible for merging group Week 3 submission.
+================================================================================
+
+1. SUMMARY OF WEEKLY PROGRESS
+--------------------------------------------------------------------------------
+Briefly describe the progress made this week in project implementation.
+Highlight key achievements, completed tasks, and any milestones reached.
+
+Response:
+
+This week the team finalised the textual description of preprocessing steps 1–2
+in reports/PREPROCESSING_Pipeline.md and aligned that narrative with
+src/sms_preprocessing.py.
+
+My achievements:
+- Documented missing-value handling: invalid labels dropped; empty normalised
+  messages dropped; numeric gaps after feature engineering handled with
+  SimpleImputer(median) fit on training data only.
+- Documented duplicate removal: after normalization, duplicates on
+  (clean_text, target) are removed (first kept). Explained why deduplication
+  before splitting reduces inflated confidence and duplicate leakage risk.
+- Traced code paths to symbols: preprocess_dataframe, clean_label,
+  normalize_text_unicode, clean_sms_text, engineer_domain_numeric_features.
+- As integration lead, collected draft sections from teammates and compiled
+  the group Week 3 package (individual reports + pipeline summary).
+
+Milestone: Written rationale for cleaning/dedup is now traceable line-by-line
+to the implementation.
+
+
+2. FUNCTIONS / PROCEDURES IMPLEMENTED
+--------------------------------------------------------------------------------
+List the specific functions, modules, or procedures implemented during the week.
+You can provide an important code segment of functions, modules or procedures.
+Mention whether they were tested and verified.
+
+Response:
+
+Primary work was documentation coherence, not new algorithms.
+
+Referenced implementation (preprocess_dataframe flow):
+- Raw dataframe → mapped labels via clean_label → text_norm via
+  normalize_text_unicode → clean_text lowercased for vectoriser.
+- Duplicate key in code: subset ["clean_text", "target"] after engineering
+  columns are attached in run_full_preprocessing's upstream cleaning.
+
+Verified by:
+- Cross-reading PREPROCESSING_Pipeline.md Sections 1–2 against
+  sms_preprocessing.py preprocess_dataframe and run_full_preprocessing.
+- Team rerun of scripts/run_preprocessing.py producing preprocessing_summary.json
+  with rows_loaded 10961, rows_after_clean 10265, duplicate_rows_removed 680.
+
+
+3. CHALLENGES FACED & PROBLEM-SOLVING APPROACH
+--------------------------------------------------------------------------------
+Mention any technical challenges encountered. Describe how you addressed or
+attempted to solve these issues. Mention if you required additional resources
+or external help.
+
+Response:
+
+- Terminology drift between early Week 2 EDA column names and Week 3
+  clean_text pipeline required a glossary note in the group doc; resolved by
+  adding a short "column name mapping" bullet in the merged submission.
+- Explaining median imputation when our SMS rows rarely have NaN in engineered
+  numerics: clarified it is defensive for robustness and required by rubric,
+  with SimpleImputer fit strictly on train.
+
+No paid external resources; used sklearn Imputer documentation.
+
+
+4. FEEDBACK FROM SUPERVISOR & HOW IT WAS ADDRESSED
+--------------------------------------------------------------------------------
+Summarize feedback received from the supervisor. Explain the changes or
+improvements made based on this feedback. If feedback was not fully addressed,
+mention the reasons and plan to complete it.
+
+Response:
+
+Supervisor/course emphasis on explicit justification for "drop vs impute" was
+addressed by expanding Section 1 of PREPROCESSING_Pipeline.md with a table
+(row-level text cannot be mean-imputed; numerics use median from train).
+
+If you have specific supervisor comments, paste them here and adjust this section.
+
+
+5. PLAN FOR NEXT WEEK
+--------------------------------------------------------------------------------
+Outline what you plan to implement in the next week. List expected deliverables
+or milestones. Mention any anticipated challenges and how you plan to overcome
+them.
+
+Response:
+
+- Lead or co-lead a model comparison matrix (Logistic vs NB vs Linear SVC) with
+  validation metrics only.
+- Deliverable: one-page "shootout" table + footnote on same splits/random seed.
+- Challenge: ensuring fair comparison if one model needs different preprocessing;
+  plan is to keep X_*_combined fixed unless a model fundamentally requires change
+  (then document why).
+
+
+6. ADDITIONAL NOTES OR REQUESTS FOR SUPERVISOR
+--------------------------------------------------------------------------------
+Mention if any additional guidance, resources, or clarifications are needed.
+Any special updates related to project progress.
+
+Response:
+
+- Confirm preferred citation style for weekly reports (APA/IEEE).
+- Request: example of an acceptable "group merged" PDF layout for Week 3.
+
+
+7. PROGRESS STATUS CHECKLIST
+--------------------------------------------------------------------------------
+Task                                              Completed?    Comments
+--------------------------------------------------------------------------------
+Implemented planned functions/modules             Yes           Docs + code trace for §§1–2
+Addressed supervisor feedback                     Yes           Drop vs impute table added
+Tested implemented features                       Yes           Peer verified preprocessing rerun
+Updated documentation                             Yes           PREPROCESSING_Pipeline.md cross-checked
+Identified next week’s tasks                      Yes           Model comparison planning
+
+
+================================================================================
+END OF REPORT — Man Mahendrabhai Patel (CIHE240637)
+================================================================================

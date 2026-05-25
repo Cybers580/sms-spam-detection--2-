@@ -1,0 +1,377 @@
+================================================================================
+WEEK 4 — TEAM TASK DIVISION (IN DEPTH)
+================================================================================
+Project title:     SMS spam / smishing detection (supervised ML + anomaly baseline)
+Team size:         4 members
+Repository roots:  notebooks/  src/  scripts/  data/processed/  reports/
+
+-------------------------------------------------------------------------------
+PURPOSE OF THIS DOCUMENT
+-------------------------------------------------------------------------------
+This file assigns detailed responsibilities for Week 4. The official course text
+for some cohorts describes "water ICS" (sensors, SCADA, time series). THIS
+project uses labelled SMS text (spam vs ham). Every member must still satisfy
+the INTENT of the Week 4 brief: algorithm survey, baselines, feature work,
+security-oriented metrics, comparison, deployment narrative.
+
+Read first (shared):  reports/Week4_Workflow_SMS_Spam_Project.md
+                       (maps each ICS bullet to SMS equivalents)
+
+Primary notebook:     notebooks/week4_baselines_comparison.ipynb
+Preprocessing (W3): python scripts/run_preprocessing.py  →  data/processed/
+
+Integration lead (Week 4):  Nishu Nishu (CIHE240068)
+  Role: collect drafts, enforce one group submission template, resolve metric
+  table inconsistencies, confirm validation-only protocol before any test run.
+
+================================================================================
+WEEK 4 OBJECTIVES (WHAT "DONE" LOOKS LIKE)
+================================================================================
+1. All four members can reproduce: preprocess → run week4 notebook → read
+   validation metrics without errors.
+
+2. Written / slide material explains: (a) which models ran, (b) why spam recall
+   matters, (c) why ICS "detection latency" is replaced by inference ms/1k SMS,
+   (d) how Isolation Forest fits the "unsupervised / novel" story on ham-only
+   training.
+
+3. One consolidated comparison table (validation set) with at minimum:
+   spam precision, spam recall, spam F1, ROC-AUC, train seconds,
+   inference ms per 1000 messages (where measured).
+
+4. Explicit paragraph for markers: "Our data are SMS, not water ICS; see
+   Week4_Workflow_SMS_Spam_Project.md for substitutions."
+
+5. Mitigation section: how scores feed alerts, quarantine, or operator review
+   (carrier / enterprise / SOC framing — not SCADA plant shutdown).
+
+================================================================================
+PREREQUISITES (BEFORE STARTING WEEK 4 MODEL WORK)
+================================================================================
+[ ] Python env:  pip install -r requirements.txt
+
+[ ] Processed tensors exist:
+      data/processed/X_train_combined.npz
+      data/processed/X_val_combined.npz
+      data/processed/X_test_combined.npz
+      data/processed/y_train.npy  y_val.npy  y_test.npy
+      data/processed/preprocessing_summary.json
+
+[ ] Understand matrix shape: 8010 = 8000 TF-IDF columns + 10 engineered
+    numeric columns (see src/sms_preprocessing.py — URL counts, lexicon hits,
+    length stats, etc.).
+
+[ ] Protocol LOCK: tune thresholds, SVD component counts, chi2 K, IF
+    contamination only on VALIDATION. Test set is for final reporting once
+    per team agreement (ideally once in the whole project).
+
+================================================================================
+COURSE RUBRIC mapping (ICS PHRASE → SMS DELIVERABLE)
+================================================================================
+Supervised ML with labels       →  LR, LinearSVC, RF, HGB on train; metrics on val
+Unsupervised / novel attacks    →  Isolation Forest on ham-only; tune threshold on val
+Random Forest / boosting / SVM  →  Implemented in week4 notebook (RF, HGB, LinearSVM)
+Feature engineering             →  Week 3 numerics + TF-IDF; Week 4 SVD + chi2 block
+Feature selection             →  SelectKBest(chi2) section in notebook (§4)
+Time-series / LSTM            →  NOT in dataset — n-grams substitute + optional W5
+Missing / noisy data          →  Week 3 pipeline (document reference, do not redo)
+Normalize / encode            →  Week 3 StandardScaler + LabelEncoder
+Train / val / test split      →  70/15/15 stratified — sms_preprocessing.py
+Precision / Recall / F1       →  classification_report — emphasise spam recall
+AUC-ROC                       →  roc_auc_score on validation
+Detection latency             →  Batch inference wall time / 1000 SMS (CPU)
+Confusion matrix              →  Emphasise false negatives (missed spam)
+Deployment / mitigation       →  Abdul's narrative + team review
+
+================================================================================
+MEMBER 1 — ANKIT SHARMA (CIHE240064)
+================================================================================
+THEME: Reproducibility, environment, preprocessing handoff, inference benchmarking
+
+WHY THIS ROLE MATTERS
+  Markers penalise "works on my laptop only." You own the path from clean clone
+  to numbers, and the latency story that replaces ICS timing.
+
+DETAILED TASKS
+
+  A) Environment audit (Day 1–2)
+     - Record: Python version, pip freeze or key pins (scikit-learn, scipy,
+       numpy, pandas).
+     - Confirm notebooks/week4_baselines_comparison.ipynb runs top-to-bottom
+       after:  python scripts/run_preprocessing.py
+     - If teammates use Conda, mirror the same sklearn major version to avoid
+       divergent metrics.
+
+  B) Data integrity checks
+     - Open data/processed/preprocessing_summary.json; paste into appendix:
+       train/val/test counts, combined_feature_dim, tfidf_feature_dim,
+       numeric_dim.
+     - Verify assertion in notebook: first 8000 columns = TF-IDF slice,
+       last 10 = engineered numerics — matches preprocessing_summary.
+
+  C) Inference / "latency" benchmark (Day 3–5)
+     - For EACH model row in the notebook comparison (after full run):
+         * Wall time to fit (already partially in bench()).
+         * Wall time for clf.predict(X_val) on full validation set; convert to
+           milliseconds per 1000 messages:  ms_per_1k = 1000 * t_predict / n_val
+     - Run on a quiet machine if possible; note CPU model + RAM in report.
+     - Optional: second run to show variance (±10% is normal).
+
+  D) Deliverables
+     - One table: Model | train_s | infer_ms_per_1k | notes (sparse vs dense).
+     - Short "Repro" box: exact commands from repo root.
+
+  E) Dependencies
+     - Needs processed data before benchmarking (coordinate with Man if
+       regeneration happens).
+     - Shares metric definitions with Nishu so table columns match.
+
+  F) Risks / mitigations
+     - sklearn joblib parallelism can distort timing — document n_jobs setting
+       for RandomForest.
+     - If runtime is huge, reduce RF n_estimators IN NOTEBOOK only for timing
+       demo — label as "timing prototype" and keep main comparison unchanged.
+
+INDIVIDUAL WEEKLY REPORT MUST INCLUDE
+  - Screenshot or paste of preprocessing_summary.json key fields.
+  - Hardware spec + timing table.
+  - Any import / path errors fixed for the team (log briefly).
+
+ESTIMATED EFFORT: 6–10 hours (mostly waiting + documentation)
+
+
+================================================================================
+MEMBER 2 — MAN MAHENDRABHAI PATEL (CIHE240637)
+================================================================================
+THEME: Dimensionality reduction, statistical feature selection, ICS→SMS wording
+
+WHY THIS ROLE MATTERS
+  Tree ensembles cannot eat 8000-dim sparse TF-IDF naively in sklearn the same
+  way linear models do. You explain SVD + justify chi2 selection for rubric
+  items on "feature selection."
+
+DETAILED TASKS
+
+  A) TruncatedSVD narrative (Theory + implementation)
+     - In report: explain TruncatedSVD vs PCA for sparse count-like TF-IDF.
+     - Point to notebook variables: N_SVD (default 150), fit on X_tr_t ONLY.
+     - Quote explained variance ratio sum from notebook output.
+     - Sensitivity (optional stretch): re-run with N_SVD in {100, 200} on
+       validation spam-F1 for RF or HGB — one small table; do not touch test.
+
+  B) Chi-squared selection (implemented §4)
+     - Explain: non-negative TF-IDF; chi2 independence test; top-K features.
+     - Variable CHI2_K (e.g. 2000) — try one ablation K in {1000, 3000} and
+       record spam F1 vs full 8000-term LogisticRegression.
+     - Document whether chi2+LR is faster (infer_ms_per_1k) — link to Ankit's
+       benchmark.
+
+  C) Optional extra (pick ONE if time allows)
+     - Correlation heatmap on the 10 numeric columns only (reuse Week 2 style),
+       OR
+     - Sketch how mutual_info_classif or RFE would plug in (pseudocode) — not
+       required to code if time-constrained.
+
+  D) ICS mapping paragraph (required)
+     - "Water ICS uses time-windowed sensor vectors; our SMS pipeline uses
+       character/word n-gram windows inside TfidfVectorizer plus engineered
+       message-level scalars."
+
+  E) Dependencies
+     - Notebook edits must stay reviewable — commit or share diff with Nishu
+       before integration lead merges PDF.
+
+INDIVIDUAL WEEKLY REPORT MUST INCLUDE
+  - Figure OR table: variance explained vs n_components (can export from notebook
+    printout) OR chi2 ablation table.
+  - 2–3 paragraphs: SVD for trees; chi2 for interpretability / speed trade-off.
+
+ESTIMATED EFFORT: 8–12 hours
+
+
+================================================================================
+MEMBER 3 — NISHU NISHU (CIHE240068) — INTEGRATION LEAD
+================================================================================
+THEME: Runbooks, metrics rigour, model comparison, group document assembly
+
+WHY THIS ROLE MATTERS
+  You ensure everyone measures the SAME validation slice with the SAME label
+  convention (ham=0 spam=1) and no accidental test leakage.
+
+DETAILED TASKS
+
+  A) Execution ownership
+     - Run notebooks/week4_baselines_comparison.ipynb end-to-end weekly.
+     - Freeze one "release" output: export comparison dataframe to CSV in
+       reports/ e.g. week4_validation_metrics.csv (create if course allows).
+
+  B) Metrics & confusion analysis
+     - For each model: spam precision, recall, F1; ham F1; accuracy; ROC-AUC.
+     - Confusion matrices: explicitly comment FALSE NEGATIVES (spam predicted
+       ham) — count and % of spam support.
+     - Define as a team: "precision floor" for declaring a winner on recall —
+       e.g. "spam precision must stay >= 0.85 on validation to prefer higher
+       recall." Write that one sentence in group doc.
+
+  C) Isolation Forest support
+     - Verify ham-only mask:  y_train == 0
+     - Explain threshold choice: PR curve F1 vs default predict — current code
+       uses precision_recall_curve tuning — summarise in text.
+     - If IF ROC looks weak, still keep it as "anomaly channel" with honest
+       limitations paragraph.
+
+  D) Integration lead duties
+     - Set deadline on group chat for draft sections (e.g. Wednesday drafts,
+       Friday merge).
+     - Merge: title page, rubric mapping, metrics table, one confusion figure,
+       mitigation section from Abdul, repro from Ankit, feature text from Man.
+     - Verify checklist at bottom of THIS file before LMS upload.
+     - Name file clearly: e.g. Week4_Group_SMSSpam_<CourseCode>.pdf
+
+  E) Dependencies
+     - Cannot finalise table until Ankit's timing rows exist.
+     - Abdul must sign off on "primary algorithm" sentence matching table.
+
+INDIVIDUAL WEEKLY REPORT MUST INCLUDE
+  - Embedded or attached final validation comparison table.
+  - Short "winner" rationale under team precision floor.
+  - Screenshot proof notebook ran (optional).
+
+ESTIMATED EFFORT: 10–14 hours (includes merge + peer chase)
+
+
+================================================================================
+MEMBER 4 — ABDUL MANAN (CIHE240522)
+================================================================================
+THEME: Threat framing, algorithm justification, deployment & mitigation design
+
+WHY THIS ROLE MATTERS
+  Cybersecurity courses grade the STORY: why missed smishing hurts, how ML
+  fits SOC workflow, what happens when the model is wrong.
+
+DETAILED TASKS
+
+  A) Primary algorithm recommendation (~1 page)
+     - Compare: supervised linear (LR / LinearSVC) vs tree ensembles vs IF.
+     - Criteria: spam recall, inference cost, explainability (coefficients vs
+       tree depth), operational complexity.
+     - State ONE primary production choice + optional secondary (e.g. IF as
+       pre-filter). Do not contradict validation table without explaining
+       business trade-off (e.g. "we pick linear for 10x faster inference").
+
+  B) Rubric crosswalk (half page)
+     - Bullet list: each ICS Week-4 phrase from instructor PDF → your SMS
+       equivalent + file path or notebook section — pointers to
+       Week4_Workflow_SMS_Spam_Project.md.
+
+  C) Mitigation & integration architecture (diagram optional)
+     - Components: ingest SMS → feature builder (reuse preprocessing_artifacts
+       joblib in production story) → scorer → policy engine.
+     - Policy examples: score > τ1 → block; τ0 < score ≤ τ1 → delay + CAPTCHA;
+       score ≤ τ0 → deliver.
+     - Human loop: SOC queue, analyst override, feedback to retrain.
+     - Regulatory / ethics one-liner: false positives harass users; false
+       negatives enable fraud — why you tuned recall.
+
+  D) Citations
+     - At least 2 reputable sources on smishing or messaging abuse (NCSC,
+       ACSC, FTC, GSMA, or peer-reviewed mobile phishing paper). Use course
+       citation style.
+
+  E) Limitations (required honesty)
+     - No per-user temporal correlation in dataset; no true ICS latency; test
+     set is static; attackers adapt — models stale without retraining.
+
+INDIVIDUAL WEEKLY REPORT MUST INCLUDE
+  - PDF or DOC section stubs ready for Nishu to merge.
+  - Reference list with stable URLs.
+
+ESTIMATED EFFORT: 8–12 hours
+
+
+================================================================================
+SUGGESTED TIMELINE (ADAPT TO YOUR LECTURE DEADLINE)
+================================================================================
+Mon–Tue   Ankit: repro + timings draft; Man: SVD/chi2 text draft
+Wed       Nishu: full notebook run → metrics CSV; team stand-up 30 min
+Thu       Abdul: mitigation + algorithm page v1; reviews cross-read
+Fri       Nishu: merge group PDF v1; optional test-set single run if allowed
+Sun       Final polish + individual weekly reports submitted to LMS
+
+
+================================================================================
+TECHNICAL REFERENCE (MODELS IN week4_baselines_comparison.ipynb)
+================================================================================
+Order of training in notebook (approx):
+  1. LogisticRegression — full sparse X_train (8000 TF-IDF + 10 numerics)
+  2. LinearSVC — same sparse design
+  3. RandomForestClassifier — dense TruncatedSVD(Z) + numerics
+  4. HistGradientBoostingClassifier — same dense
+  5. SelectKBest(chi2) + LogisticRegression — sparse reduced TF-IDF + numerics
+  6. IsolationForest — fit dense on ham rows only; threshold tuned on val
+
+Hyperparameters (editable for coursework tuning — document any change):
+  - RANDOM_STATE = 42
+  - N_SVD = 150
+  - CHI2_K = 2000 (tune carefully)
+  - LogisticRegression: max_iter=3000, class_weight='balanced', solver='saga'
+  - LinearSVC: dual=False (for primal when needed), class_weight='balanced'
+  - IF: contamination, n_estimators as in notebook — note sensitivity
+
+SECURITY-ORIENTED READING OF METRICS
+  - "Attack class" = spam = positive label 1 in y_* arrays.
+  - High spam recall = fewer missed attacks (fewer false negatives).
+  - Acceptable spam precision = limits blocking legitimate SMS (false
+    positives to ham users).
+
+
+================================================================================
+GROUP CHECKLIST (SUBMISSION GATE)
+================================================================================
+Technical
+[ ] scripts/run_preprocessing.py succeeds on at least one team laptop
+[ ] notebooks/week4_baselines_comparison.ipynb runs with no manual cell reorder
+[ ] data/processed/preprocessing_summary.json committed OR regenerated with doc
+[ ] Optional: reports/week4_validation_metrics.csv exported for marker clarity
+
+Scientific integrity
+[ ] Model comparison uses VALIDATION set only for selection / thresholds
+[ ] TEST set — if used — named once with exact metrics and frozen code hash/tag
+[ ] Random seeds documented (42)
+
+Course alignment
+[ ] Explicit SMS-vs-ICS paragraph present in group write-up
+[ ] Mitigation section present (alerts, quarantine, SOC / operator path)
+[ ] At least one anomaly-method paragraph (Isolation Forest ham-only)
+
+Team admin
+[ ] Four individual weekly reports uploaded per instructor policy
+[ ] One merged group document (owner: Nishu Nishu)
+[ ] Integration lead confirms filenames & LMS links tested
+
+================================================================================
+INDIVIDUAL WEEKLY REPORT STRUCTURE (REMINDER)
+================================================================================
+Use the same 7 blocks your course requests (summary, functions implemented,
+challenges, supervisor feedback, next week plan, extra notes, checklist).
+Template reference:  reports/Weekly_Progress_Report_Format.md
+
+
+================================================================================
+WEEK 5 PREVIEW (OUT OF SCOPE EXCEPT PLANNING ONE LINE)
+================================================================================
+Likely next steps: neural network or character-level model, XGBoost/LightGBM if
+allowed, broader hyperparameter search, calibration (Platt / isotonic),
+error analysis dashboards.
+
+
+================================================================================
+DOCUMENT CONTROL
+================================================================================
+Version:  2026-03 in-depth task division for Week 4
+Plain text mirror of:  reports/WEEK4_Team_Task_Division.md (with expansion)
+Contact:  course supervisor / team lead as per your programme rules
+
+================================================================================
+END — WEEK 4 TEAM TASK DIVISION (IN DEPTH)
+================================================================================

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SMS spam check</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <h1>SMS spam check</h1>
+      <p class="sub">Week 6 export: calibrated LR + optional DistilBERT ensemble; τ and weights from <code>week6_manifest.json</code>.</p>
+      <p id="health" class="health" aria-live="polite">Checking API…</p>
+    </header>
+
+    <main class="card">
+      <label for="sms" class="label">Message</label>
+      <textarea
+        id="sms"
+        rows="6"
+        maxlength="8000"
+        placeholder="Paste an SMS here (English-style dataset)."
+        autocomplete="off"
+      ></textarea>
+
+      <div class="actions">
+        <button type="button" id="btn-score" class="btn primary">Classify</button>
+        <button type="button" id="btn-clear" class="btn ghost">Clear</button>
+      </div>
+
+      <section id="result" class="result hidden" aria-live="polite">
+        <h2 class="result-title">Result</h2>
+        <div class="result-grid">
+          <div class="pill" id="pill-label">—</div>
+          <div class="metric">
+            <span class="metric-label">P(spam)</span>
+            <span class="metric-value" id="prob">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Threshold τ</span>
+            <span class="metric-value" id="thr">—</span>
+          </div>
+          <div class="metric hidden" id="row-lr">
+            <span class="metric-label">P(spam) LR</span>
+            <span class="metric-value" id="prob-lr">—</span>
+          </div>
+          <div class="metric hidden" id="row-hf">
+            <span class="metric-label">P(spam) DistilBERT</span>
+            <span class="metric-value" id="prob-hf">—</span>
+          </div>
+        </div>
+        <p class="hint" id="clean-preview"></p>
+        <p class="error hidden" id="error"></p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>API: <code>/api/score</code></span>
+      <span>Train or copy artifacts into <code>models/week6/</code></span>
+    </footer>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

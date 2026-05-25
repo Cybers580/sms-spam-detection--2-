@@ -1,0 +1,156 @@
+================================================================================
+WEEK 3 WEEKLY PROGRESS REPORT
+================================================================================
+Name:           Ankit Sharma
+Student ID:     CIHE240064
+Project:        SMS Spam Detection (Machine Learning)
+Week:           3
+Dates covered:  [Enter your actual week dates here]
+================================================================================
+
+1. SUMMARY OF WEEKLY PROGRESS
+--------------------------------------------------------------------------------
+Briefly describe the progress made this week in project implementation.
+Highlight key achievements, completed tasks, and any milestones reached.
+
+Response:
+
+This week the team moved from EDA to an end-to-end preprocessing pipeline and
+a first baseline classifier. My focus was execution and verification.
+
+Achievements:
+- Ran the preprocessing entry point from the repository root:
+    python scripts/run_preprocessing.py --output-dir data/processed
+  and confirmed it completes without errors on the Kaggle-backed dataset.
+- Verified stratified split sizes in data/processed/preprocessing_summary.json:
+  training 7185 rows, validation 1540, test 1540 (70% / 15% / 15% of the
+  cleaned set). Combined feature dimension is 8010 (8000 TF-IDF features plus
+  10 scaled numeric columns).
+- Audited generated artifacts: train/val/test CSVs with scaled numerics and
+  labels; sparse matrices X_*_combined.npz and X_*_tfidf.npz; y_*.npy;
+  preprocessing_artifacts.joblib for reproducibility.
+- Executed notebooks/week3.ipynb logic locally: trained LogisticRegression with
+  class_weight='balanced' on X_train_combined and evaluated on the validation
+  set only (no tuning on the test set this week).
+
+Milestone: The project now has a reproducible path from raw CSV to baseline
+validation metrics, which unblocks model comparison work in later weeks.
+
+
+2. FUNCTIONS / PROCEDURES IMPLEMENTED
+--------------------------------------------------------------------------------
+List the specific functions, modules, or procedures implemented during the week.
+You can provide an important code segment of functions, modules or procedures.
+Mention whether they were tested and verified.
+
+Response:
+
+I did not write new core library code this week; I implemented and verified the
+team's existing workflow:
+
+- scripts/run_preprocessing.py — CLI wrapper that calls
+  src.sms_preprocessing.run_full_preprocessing(). Tested: exit code 0; outputs
+  regenerated under data/processed/.
+- Validation training snippet (equivalent to week3 notebook):
+    from scipy import sparse
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import classification_report
+    X_train = sparse.load_npz("data/processed/X_train_combined.npz")
+    X_val = sparse.load_npz("data/processed/X_val_combined.npz")
+    y_train = np.load("data/processed/y_train.npy")
+    y_val = np.load("data/processed/y_val.npy")
+    clf = LogisticRegression(max_iter=2000, class_weight="balanced", random_state=42)
+    clf.fit(X_train, y_train)
+    print(classification_report(y_val, clf.predict(X_val), target_names=["ham","spam"]))
+
+Verified: Validation accuracy 0.96; ham F1 0.97; spam precision 0.88, recall 0.93,
+F1 0.91. Confusion matrix on validation: [[1160, 41], [24, 315]] (rows = true).
+
+
+3. CHALLENGES FACED & PROBLEM-SOLVING APPROACH
+--------------------------------------------------------------------------------
+Mention any technical challenges encountered. Describe how you addressed or
+attempted to solve these issues. Mention if you required additional resources
+or external help.
+
+Response:
+
+- Environment: First run required scikit-learn and joblib installed alongside
+  existing pandas/stack. Resolved with: pip install -r requirements.txt
+- sklearn/CV warnings: LogisticRegression produced overflow-related warnings
+  during fit on the large sparse feature matrix; training still completed and
+  metrics were stable. Plan: try solver='saga' or increase max_iter further if
+  warnings persist in production runs; document in next issue log.
+- Path discipline: Running notebooks from notebooks/ vs repo root affects
+  sys.path for importing src. Resolved by using REPO_ROOT insert pattern already
+  in week3.ipynb.
+
+No external help beyond team chat and sklearn documentation was required.
+
+
+4. FEEDBACK FROM SUPERVISOR & HOW IT WAS ADDRESSED
+--------------------------------------------------------------------------------
+Summarize feedback received from the supervisor. Explain the changes or
+improvements made based on this feedback. If feedback was not fully addressed,
+mention the reasons and plan to complete it.
+
+Response:
+
+Feedback emphasised: (1) reproducible preprocessing with fixed random seeds
+and documented splits; (2) validation-only evaluation for early baselines;
+(3) individual weekly documentation aligned to the rubric.
+
+Addressed: We use RANDOM_STATE=42 in preprocessing and baseline; test set is
+loaded but not used for tuning in Week 3; this report follows the required
+structure.
+
+If no formal meeting occurred: Replace this paragraph with your actual supervisor
+comments from email or LMS.
+
+
+5. PLAN FOR NEXT WEEK
+--------------------------------------------------------------------------------
+Outline what you plan to implement in the next week. List expected deliverables
+or milestones. Mention any anticipated challenges and how you plan to overcome
+them.
+
+Response:
+
+- Add at least one alternative classifier (e.g. MultinomialNB or LinearSVC) on
+  the same X_train_combined / X_val_combined for a fair comparison table.
+- Optional: small grid over LogisticRegression C on validation only.
+- Deliverable: comparison table (precision/recall/F1 for spam) + short note on
+  training time.
+
+Anticipated challenge: NB may need non-negative inputs — we will confirm
+compatibility with our hstacked TF-IDF + scaled features or adjust pipeline if
+required after reading sklearn notes.
+
+
+6. ADDITIONAL NOTES OR REQUESTS FOR SUPERVISOR
+--------------------------------------------------------------------------------
+Mention if any additional guidance, resources, or clarifications are needed.
+Any special updates related to project progress.
+
+Response:
+
+- Please confirm whether Week 4 should prioritise classical models only or allow
+  an early PyTorch stub.
+- Request: clarification on whether group submission must be one PDF per week
+  or individual uploads only.
+
+
+7. PROGRESS STATUS CHECKLIST
+--------------------------------------------------------------------------------
+Task                                              Completed?    Comments
+--------------------------------------------------------------------------------
+Implemented planned functions/modules             Yes           Preprocessing run + baseline fit verified
+Addressed supervisor feedback                     Partial       See section 4; update after meeting
+Tested implemented features                       Yes           Metrics on val set; confusion matrix recorded
+Updated documentation                             Yes           Summary json + team reports
+Identified next week’s tasks                      Yes           Model comparison + optional tuning
+
+
+================================================================================
+END OF REPORT — Ankit Sharma (CIHE240064)
+================================================================================

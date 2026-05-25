@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en" id="root-html">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Member dashboard — SMS Guard</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+  <style>
+    .user-section { margin-top: 2rem; scroll-margin-top: 72px; }
+    .user-section h2 { font-size: 1.05rem; margin: 0 0 0.75rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--border); }
+    .checker-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-top: 0.75rem; }
+    .checker-toolbar label { font-size: 0.85rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.25rem; }
+    .checker-toolbar select { padding: 0.45rem 0.65rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg2); color: var(--text); min-width: 11rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; align-items: center; }
+    .badge-confidence { font-size: 0.8rem; font-weight: 600; padding: 0.35rem 0.65rem; border-radius: 999px; background: var(--bg2); border: 1px solid var(--border); }
+    .badge-confidence.high { border-color: var(--spam, #c94a4a); color: var(--spam, #c94a4a); }
+    .badge-confidence.medium { border-color: #c9a227; color: #c9a227; }
+    .badge-confidence.low { border-color: var(--safe, #2d9d6f); color: var(--safe, #2d9d6f); }
+    .prediction-line { font-size: 1.65rem; font-weight: 800; margin: 0.35rem 0 0; letter-spacing: -0.02em; }
+    .prediction-line.spam { color: var(--spam, #c94a4a); }
+    .prediction-line.safe { color: var(--safe, #2d9d6f); }
+    .sms-source-box { margin-top: 1rem; padding: 0.9rem 1rem; border-radius: 10px; background: var(--bg2); border: 1px solid var(--border); font-size: 0.95rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    .sms-source-box mark.sms-highlight { background: rgba(255, 200, 100, 0.45); padding: 0.05em 0.1em; border-radius: 3px; }
+    .phrase-list { margin: 0.75rem 0 0; padding-left: 1.15rem; font-size: 0.9rem; color: var(--muted); }
+    .action-list { margin: 0.75rem 0 0; padding-left: 1.15rem; }
+    .action-list li { margin: 0.35rem 0; }
+    .hist-cards { display: flex; flex-direction: column; gap: 0.85rem; margin-top: 1rem; }
+    .hist-card { border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.1rem; background: var(--card); }
+    .hist-card .meta { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.5rem; }
+    .hist-card .preview { font-size: 0.88rem; margin: 0.35rem 0; line-height: 1.4; }
+    .hist-card .prediction { font-weight: 800; font-size: 1rem; margin: 0.25rem 0; }
+    .hist-card .prediction.spam { color: var(--spam, #c94a4a); }
+    .hist-card .prediction.safe { color: var(--safe, #2d9d6f); }
+    .hist-card .confidence { font-size: 0.9rem; margin: 0.25rem 0; }
+    .hist-card .reason { font-size: 0.9rem; margin: 0.45rem 0 0; }
+    .hist-card .advice { font-size: 0.9rem; margin: 0.45rem 0 0; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="top-nav">
+      <div class="nav-brand">
+        <div class="nav-logo user">SG</div>
+        <div>
+          <strong>SMS Guard</strong>
+          <span data-i18n="nav_member_sub">Member dashboard</span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <span class="nav-pill" id="who"></span>
+        <a href="/app/researcher" class="btn btn-ghost" id="link-lab" style="display:none;text-decoration:none" data-i18n="nav_research_lab">Research lab</a>
+        <a href="/app/admin" class="btn btn-ghost" id="link-admin" style="display:none;text-decoration:none" data-i18n="nav_admin">Admin</a>
+        <button type="button" class="btn btn-ghost" id="btn-out" data-i18n="sign_out">Sign out</button>
+      </div>
+    </header>
+    <main class="main">
+      <div class="app-tabs" id="main-tabs">
+        <button type="button" class="active" data-page="check" data-i18n="tab_dashboard">Dashboard</button>
+        <button type="button" data-page="profile" id="tab-profile" data-i18n="tab_profile">Profile settings</button>
+      </div>
+
+      <div id="page-check">
+        <h1 class="page-title" data-i18n="check_title">Check a message</h1>
+        <p class="page-lead" data-i18n="check_lead">
+          Paste SMS text, choose a language for the explanation, then review the result. Selecting <strong>Hindi</strong> runs the Hindi classifier (char model) as well as Hindi-friendly explanations when available.
+        </p>
+
+        <section class="user-section card-d" id="sec-a">
+          <h2 data-i18n="sec_a">A. SMS checker</h2>
+          <div class="checker-toolbar">
+            <label>
+              <span data-i18n="lang_label">Explanation language</span>
+              <select id="ui-lang" aria-label="Explanation language">
+                <option value="en">English</option>
+                <option value="es">Español</option>
+                <option value="fr">Français</option>
+                <option value="de">Deutsch</option>
+                <option value="pt">Português</option>
+                <option value="hi">Hindi (Hindi classifier + explanation)</option>
+                <option value="auto">Auto (match message)</option>
+              </select>
+            </label>
+          </div>
+          <div class="f-field" style="margin-top:0.75rem">
+            <label for="sms" data-i18n="msg_label">Message text</label>
+            <textarea id="sms" class="ta-lg" maxlength="8000" data-i18n-placeholder="msg_placeholder" placeholder="Paste the SMS here…"></textarea>
+          </div>
+          <div style="margin-top: 1rem">
+            <button type="button" class="btn btn-primary" id="btn-check" data-i18n="btn_classify">Classify message</button>
+          </div>
+          <div class="badge-row" id="pre-badges" style="display:none">
+            <span id="conf-inline" class="badge-confidence low">Confidence: —</span>
+            <span id="risk-badge-inline" class="badge-risk low">Risk: —</span>
+          </div>
+        </section>
+
+        <section class="user-section" id="sec-b">
+          <h2 data-i18n="sec_b">B. Result</h2>
+          <div id="result" class="result-hero card-d">
+            <div class="risk-strip">
+              <span id="risk-badge" class="badge-risk low">Risk</span>
+            </div>
+            <div class="badge-row" id="hero-badges">
+              <span id="conf-badge" class="badge-confidence low">Confidence: —</span>
+            </div>
+            <p class="prediction-line" id="prediction-big">—</p>
+            <div class="ai-badge-row" id="expl-ai-row"></div>
+            <h2 id="verdict-title" class="subtitle" style="font-size:1.15rem;margin:0.25rem 0 0">—</h2>
+            <p class="subtitle" id="verdict-sub">—</p>
+            <div class="confidence-note" id="confidence">—</div>
+            <p class="lbl-small-caps" style="font-size:0.78rem;color:var(--muted);margin:1rem 0 0.35rem" id="lbl-highlights" data-i18n="lbl_highlights">Your message (highlights)</p>
+            <div class="sms-source-box" id="sms-highlight-box" hidden></div>
+            <p class="lbl-small-caps" style="font-size:0.78rem;color:var(--muted);margin:1rem 0 0.35rem" id="lbl-phrases" data-i18n="lbl_phrases">Suspicious phrases</p>
+            <ul class="phrase-list" id="phrase-list" hidden></ul>
+            <p class="lbl-small-caps" style="font-size:0.78rem;color:var(--muted);margin:1rem 0 0.35rem" data-i18n="lbl_explanation">Explanation</p>
+            <div class="prose-box" id="explanation"></div>
+            <p class="lbl-small-caps" style="font-size:0.78rem;color:var(--muted);margin:1rem 0 0.35rem" data-i18n="lbl_actions">Recommended actions</p>
+            <ul class="action-list" id="action-list"></ul>
+            <div class="tips-box" id="tips" style="margin-top:1rem"></div>
+          </div>
+        </section>
+
+        <section class="user-section card-d" id="sec-c">
+          <h2 data-i18n="sec_c">C. History</h2>
+          <p class="ai-hint" data-i18n="hist_hint">Past checks include date, prediction, confidence, and short summaries.</p>
+          <button type="button" class="btn btn-ghost" id="btn-hist" data-i18n="btn_hist">Refresh history</button>
+          <div id="hist" class="hist-cards"></div>
+        </section>
+
+        <div class="card-d chat-card" id="chat-wrap">
+          <h3 data-i18n="chat_title">Ask more about this message</h3>
+          <p class="ai-hint" id="chat-hint">Run an analysis above. Then you can chat with the AI about that exact text (needs OPENAI_API_KEY).</p>
+          <div class="chat-thread" id="chat-thread"></div>
+          <div class="chat-compose">
+            <textarea id="chat-input" data-i18n-placeholder="chat_placeholder" placeholder="e.g. Should I click the link? What should I ask my bank?"></textarea>
+            <button type="button" class="btn btn-primary" id="btn-chat-send" data-i18n="btn_send">Send</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="page-profile" style="display: none">
+        <h1 class="page-title" data-i18n="profile_title">Profile settings</h1>
+        <p class="page-lead" data-i18n="profile_lead">Update how your name appears and change your password.</p>
+        <div class="card-d profile-form" style="max-width: 480px">
+          <div class="f-field">
+            <label data-i18n="pf_email">Email</label>
+            <div class="ro" id="pf-email">—</div>
+          </div>
+          <div class="f-field">
+            <label for="pf-name" data-i18n="pf_display_name">Display name</label>
+            <input type="text" id="pf-name" maxlength="255" />
+          </div>
+          <div class="f-field">
+            <label for="pf-cur" data-i18n="pf_cur_pw">Current password</label>
+            <input type="password" id="pf-cur" autocomplete="current-password" />
+          </div>
+          <div class="f-field">
+            <label for="pf-new" data-i18n="pf_new_pw">New password (optional, 8+ characters)</label>
+            <input type="password" id="pf-new" autocomplete="new-password" minlength="8" />
+          </div>
+          <div class="f-field">
+            <label for="pf-new2" data-i18n="pf_confirm_pw">Confirm new password</label>
+            <input type="password" id="pf-new2" autocomplete="new-password" />
+          </div>
+          <p class="ai-hint" id="pf-msg"></p>
+          <button type="button" class="btn btn-primary" id="pf-save" data-i18n="pf_save">Save changes</button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/static/js/shared.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const MEMBER_I18N = {
+      en: {
+        check_lead_html:
+          'Paste SMS text, choose a language for the explanation, then review the result. Selecting <strong>Hindi</strong> runs the Hindi classifier (char model) as well as Hindi-friendly explanations when available.',
+        check_title: "Check a message",
+        check_lead: "",
+        sec_a: "A. SMS checker",
+        sec_b: "B. Result",
+        sec_c: "C. History",
+        lang_label: "Explanation language",
+        msg_label: "Message text",
+        msg_placeholder: "Paste the SMS here…",
+        btn_classify: "Classify message",
+        lbl_highlights: "Your message (highlights)",
+        lbl_phrases: "Suspicious phrases",
+        lbl_explanation: "Explanation",
+        lbl_actions: "Recommended actions",
+        hist_hint: "Past checks include date, prediction, confidence, and short summaries.",
+        btn_hist: "Refresh history",
+        chat_title: "Ask more about this message",
+        chat_hint_default:
+          "Run an analysis above. Then you can chat with the AI about that exact text (needs OPENAI_API_KEY).",
+        tab_dashboard: "Dashboard",
+        tab_profile: "Profile settings",
+        nav_member_sub: "Member dashboard",
+        nav_research_lab: "Research lab",
+        nav_admin: "Admin",
+        sign_out: "Sign out",
+        risk: "Risk",
+        confidence: "Confidence",
+        prediction: "Prediction",
+        spam: "Spam",
+        legitimate: "Legitimate",
+        likely_spam: "Likely spam",
+        likely_safe: "Likely safe",
+        tech_verdict_spam_sub: "Your lab models lean toward spam on this message.",
+        tech_verdict_safe_sub: "Your lab models do not strongly flag this as spam.",
+        risk_level_means: "What this risk level means:",
+        no_explanation: "No explanation was returned.",
+        ai_summary_live: "AI-written summary",
+        ai_summary_builtin: "Built-in summary",
+        ai_hint_no_key:
+          "To get GPT explanations and chat: create `.env` in the project root with OPENAI_API_KEY=... and restart uvicorn.",
+        ai_hint_fallback:
+          "The AI service did not return this paragraph (error or offline). Showing fallback wording instead.",
+        ai_hint_clear: "This explanation was generated for you in clear language.",
+        chat_hint_none:
+          "After you analyze a message, you can ask follow-up questions here (requires OPENAI_API_KEY in .env).",
+        chat_hint_no_openai:
+          "Chat needs OpenAI: set OPENAI_API_KEY in the project `.env` and restart the server.",
+        chat_hint_ready: "Questions apply only to the message you just analyzed above.",
+        chat_placeholder: "e.g. Should I click the link? What should I ask my bank?",
+        btn_send: "Send",
+        no_chat_messages: "No messages yet.",
+        loading: "Loading…",
+        no_checks: "No checks yet.",
+        history_load_fail: "Could not load history.",
+        risk_low: "low",
+        risk_medium: "medium",
+        risk_high: "high",
+        you: "You",
+        assistant: "Assistant",
+        hist_risk: "Risk",
+        hist_pred: "Prediction",
+        hist_conf: "Confidence",
+        hist_reason: "Reason",
+        hist_advice: "Advice",
+        fallback_caution: "Use caution with unknown senders.",
+        tech_tips_lab: "Raw model JSON is available on the Research lab page.",
+        profile_title: "Profile settings",
+        profile_lead: "Update how your name appears and change your password.",
+        pf_email: "Email",
+        pf_display_name: "Display name",
+        pf_cur_pw: "Current password",
+        pf_new_pw: "New password (optional, 8+ characters)",
+        pf_confirm_pw: "Confirm new password",
+        pf_save: "Save changes",
+        pf_pw_mismatch: "New passwords do not match.",
+        pf_pw_short: "New password must be at least 8 characters.",
+        pf_saved: "Saved.",
+        pf_load_fail: "Could not load profile.",
+        pf_save_fail: "Save failed.",
+        member_view_suffix: " · member view",
+      },
+      hi: {
+        check_lead_html: "",
+        check_title: "संदेश जाँचें",
+        check_lead:
+          "संदेश यहाँ चिपकाएँ, व्याख्या की भाषा चुनें, फिर परिणाम देखें। हिंदी चुनने पर हिंदी स्पैम मॉडल और (जहाँ उपलब्ध हो) हिंदी व्याख्या दोनों लागू होंगे।",
+        sec_a: "क. SMS जाँच",
+        sec_b: "ख. परिणाम",
+        sec_c: "ग. पिछली जाँच",
+        lang_label: "व्याख्या भाषा",
+        msg_label: "संदेश",
+        msg_placeholder: "उदाहरण: आपका संदेश यहाँ चिपकाएँ…",
+        btn_classify: "संदेश जाँचें",
+        lbl_highlights: "आपका संदेश (मुख्य बिंदु)",
+        lbl_phrases: "संदिग्ध वाक्यांश",
+        lbl_explanation: "व्याख्या",
+        lbl_actions: "सुझाई गई कार्रवाई",
+        hist_hint: "पुरानी जाँच में तारीख, अनुमान, विश्वास स्तर और संक्षिप्त सार शामिल हैं।",
+        btn_hist: "इतिहास ताज़ा करें",
+        chat_title: "इस संदेश के बारे में और पूछें",
+        chat_hint_default:
+          "पहले ऊपर विश्लेषण चलाएँ। फिर आप इसी पाठ के बारे में AI से बात कर सकते हैं (OPENAI_API_KEY आवश्यक)।",
+        tab_dashboard: "डैशबोर्ड",
+        tab_profile: "प्रोफ़ाइल सेटिंग",
+        nav_member_sub: "सदस्य डैशबोर्ड",
+        nav_research_lab: "शोध लैब",
+        nav_admin: "व्यवस्थापक",
+        sign_out: "साइन आउट",
+        risk: "जोखिम",
+        confidence: "विश्वास",
+        prediction: "अनुमान",
+        spam: "स्पैम",
+        legitimate: "वैध संदेश",
+        likely_spam: "संभवतः स्पैम",
+        likely_safe: "संभवतः सुरक्षित",
+        tech_verdict_spam_sub: "आपके मॉडल इस संदेश को स्पैम की ओर इंगित करते हैं।",
+        tech_verdict_safe_sub: "आपके मॉडल इसे स्पैम के रूप में दृढ़ता से नहीं चिह्नित करते।",
+        risk_level_means: "इस जोखिम स्तर का अर्थ:",
+        no_explanation: "कोई व्याख्या नहीं मिली।",
+        ai_summary_live: "AI सारांश",
+        ai_summary_builtin: "अंतर्निहित सारांश",
+        ai_hint_no_key:
+          "GPT व्याख्या व चैट: प्रोजेक्ट रूट में `.env` बनाकर OPENAI_API_KEY=... दर्ज करें और सर्वर पुनः चालू करें।",
+        ai_hint_fallback:
+          "AI सेवा ने यह पैराग्राफ नहीं लौटाया (त्रुटि या ऑफ़लाइन)। वैकल्पिक वाक्य दिखाया जा रहा है।",
+        ai_hint_clear: "यह व्याख्या आपके लिए स्पष्ट भाषा में तैयार की गई है।",
+        chat_hint_none:
+          "संदेश का विश्लेषण करने के बाद यहाँ अनुवर्ती प्रश्न पूछ सकते हैं (`.env` में OPENAI_API_KEY आवश्यक)।",
+        chat_hint_no_openai:
+          "चैट के लिए OpenAI: प्रोजेक्ट `.env` में OPENAI_API_KEY सेट कर सर्वर पुनः चालू करें।",
+        chat_hint_ready: "प्रश्न केवल ऊपर जिस संदेश का विश्लेषण किया है उसी पर लागू होते हैं।",
+        chat_placeholder: "उदाहरण: क्या लिंक खोलूँ? बैंक से क्या पूछूँ?",
+        btn_send: "भेजें",
+        no_chat_messages: "अभी कोई संदेश नहीं।",
+        loading: "लोड हो रहा है…",
+        no_checks: "अभी कोई जाँच नहीं।",
+        history_load_fail: "इतिहास लोड नहीं हो सका।",
+        risk_low: "निम्न",
+        risk_medium: "मध्यम",
+        risk_high: "उच्च",
+        you: "आप",
+        assistant: "सहायक",
+        hist_risk: "जोखिम",
+        hist_pred: "अनुमान",
+        hist_conf: "विश्वास",
+        hist_reason: "कारण",
+        hist_advice: "सलाह",
+        fallback_caution: "अज्ञात प्रेषकों से सावधानी बरतें।",
+        tech_tips_lab: "कच्चा मॉडल JSON शोध लैब पृष्ठ पर उपलब्ध है।",
+        profile_title: "प्रोफ़ाइल सेटिंग",
+        profile_lead: "अपना नाम अपडेट करें या पासवर्ड बदलें।",
+        pf_email: "ईमेल",
+        pf_display_name: "प्रदर्शन नाम",
+        pf_cur_pw: "वर्तमान पासवर्ड",
+        pf_new_pw: "नया पासवर्ड (वैकल्पिक, 8+ अक्षर)",
+        pf_confirm_pw: "नए पासवर्ड की पुष्टि करें",
+        pf_save: "परिवर्तन सहेजें",
+        pf_pw_mismatch: "नए पासवर्ड मेल नहीं खाते।",
+        pf_pw_short: "नया पासवर्ड कम से कम 8 अक्षर का हो।",
+        pf_saved: "सहेजा गया।",
+        pf_load_fail: "प्रोफ़ाइल लोड नहीं हो सकी।",
+        pf_save_fail: "सेव असफल।",
+        member_view_suffix: " · सदस्य दृश्य",
+      },
+    };
+
+    function memberUiLang() {
+      const raw = ($("ui-lang") && $("ui-lang").value) || "en";
+      return raw === "hi" ? "hi" : "en";
+    }
+
+    function t(key) {
+      const L = memberUiLang();
+      const v = MEMBER_I18N[L][key];
+      if (v != null && v !== "") return v;
+      return MEMBER_I18N.en[key] ?? key;
+    }
+
+    function trRisk(risk) {
+      const r = (risk || "low").toLowerCase();
+      if (r === "medium") return t("risk_medium");
+      if (r === "high") return t("risk_high");
+      return t("risk_low");
+    }
+
+    function applyMemberUiI18n() {
+      const lang = memberUiLang();
+      document.documentElement.lang = lang === "hi" ? "hi" : "en";
+      document.body.classList.toggle("lang-hi", lang === "hi");
+      const M = MEMBER_I18N[lang];
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const k = el.getAttribute("data-i18n");
+        if (k === "check_lead") {
+          if (lang === "hi") el.textContent = M.check_lead;
+          else el.innerHTML = MEMBER_I18N.en.check_lead_html;
+          return;
+        }
+        const v = M[k];
+        if (v != null && v !== "") el.textContent = v;
+      });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+        const k = el.getAttribute("data-i18n-placeholder");
+        const v = M[k];
+        if (v != null && v !== "") el.setAttribute("placeholder", v);
+      });
+      const sel = $("ui-lang");
+      if (sel) sel.setAttribute("aria-label", t("lang_label"));
+      refreshWhoBadge();
+      document.title =
+        lang === "hi" ? "सदस्य डैशबोर्ड — SMS Guard" : "Member dashboard — SMS Guard";
+    }
+
+    let smsContext = null;
+    let chatTurns = [];
+    let lastAi = { explanations_ready: false, chat_ready: false };
+    let lastMemberUser = null;
+
+    function refreshWhoBadge() {
+      if (!lastMemberUser || !$("who")) return;
+      const u = lastMemberUser;
+      $("who").textContent =
+        u.role === "user" ? u.email : u.email + t("member_view_suffix");
+    }
+
+    document.querySelectorAll("#main-tabs button").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("#main-tabs button").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        const p = b.dataset.page;
+        $("page-check").style.display = p === "check" ? "block" : "none";
+        $("page-profile").style.display = p === "profile" ? "block" : "none";
+        if (p === "profile") loadProfile();
+      });
+    });
+
+    async function boot() {
+      const u = await SmsApp.requireRole(["user", "researcher", "admin"]);
+      if (!u) return;
+      lastMemberUser = u;
+      if (u.role === "researcher" || u.role === "admin") $("link-lab").style.display = "inline-block";
+      if (u.role === "admin") $("link-admin").style.display = "inline-block";
+      if (u.role !== "user" && u.role !== "researcher") {
+        $("tab-profile").style.display = "none";
+      }
+      try {
+        lastAi = await SmsApp.api("/api/me/ai-status");
+      } catch {
+        lastAi = { explanations_ready: false, chat_ready: false };
+      }
+      applyMemberUiI18n();
+      syncChatUi();
+      if ($("btn-hist")) $("btn-hist").click();
+    }
+    boot();
+    if ($("ui-lang"))
+      $("ui-lang").addEventListener("change", () => {
+        applyMemberUiI18n();
+        syncChatUi();
+      });
+
+    $("btn-out").onclick = () => SmsApp.logout();
+
+    async function loadProfile() {
+      try {
+        const u = await SmsApp.me();
+        $("pf-email").textContent = u.email;
+        $("pf-name").value = u.full_name || "";
+        $("pf-cur").value = "";
+        $("pf-new").value = "";
+        $("pf-new2").value = "";
+        $("pf-msg").textContent = "";
+      } catch {
+        $("pf-msg").textContent = t("pf_load_fail");
+      }
+    }
+
+    $("pf-save").onclick = async () => {
+      $("pf-msg").textContent = "";
+      const name = $("pf-name").value.trim();
+      const cur = $("pf-cur").value;
+      const nw = $("pf-new").value;
+      const n2 = $("pf-new2").value;
+      const body = { full_name: name || null };
+      if (nw || n2 || cur) {
+        if (nw !== n2) {
+          $("pf-msg").textContent = t("pf_pw_mismatch");
+          return;
+        }
+        if (nw && nw.length < 8) {
+          $("pf-msg").textContent = t("pf_pw_short");
+          return;
+        }
+        if (nw) {
+          body.current_password = cur;
+          body.new_password = nw;
+        }
+      }
+      try {
+        await SmsApp.api("/api/auth/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        $("pf-msg").textContent = t("pf_saved");
+        $("pf-cur").value = "";
+        $("pf-new").value = "";
+        $("pf-new2").value = "";
+      } catch (e) {
+        $("pf-msg").textContent = e.message || t("pf_save_fail");
+      }
+    };
+
+    function syncChatUi() {
+      const ready = !!(smsContext && lastAi && lastAi.chat_ready);
+      $("chat-wrap").classList.toggle("chat-disabled", !ready);
+      if (!smsContext) {
+        $("chat-hint").textContent = t("chat_hint_none");
+      } else if (!lastAi.chat_ready) {
+        $("chat-hint").textContent = t("chat_hint_no_openai");
+      } else {
+        $("chat-hint").textContent = t("chat_hint_ready");
+      }
+    }
+
+    function renderChatThread() {
+      const th = $("chat-thread");
+      th.innerHTML = "";
+      if (!chatTurns.length) {
+        th.innerHTML =
+          '<p class="empty-state" style="padding:1rem;margin:0;font-size:0.9rem">' +
+          escapeHtml(t("no_chat_messages")) +
+          "</p>";
+        return;
+      }
+      chatTurns.forEach((turn) => {
+        const d = document.createElement("div");
+        d.className = "chat-bubble " + (turn.role === "user" ? "user" : "assistant");
+        d.innerHTML =
+          "<div class='who'>" +
+          (turn.role === "user" ? t("you") : t("assistant")) +
+          "</div>" +
+          escapeHtml(turn.content).replace(/\n/g, "<br/>");
+        th.appendChild(d);
+      });
+      th.scrollTop = th.scrollHeight;
+    }
+
+    $("btn-chat-send").onclick = async () => {
+      if (!smsContext || !lastAi.chat_ready) return;
+      const msg = $("chat-input").value.trim();
+      if (!msg) return;
+      const hist = chatTurns.map((x) => ({ role: x.role, content: x.content }));
+      chatTurns.push({ role: "user", content: msg });
+      $("chat-input").value = "";
+      renderChatThread();
+      $("btn-chat-send").classList.add("loading");
+      try {
+        const out = await SmsApp.api("/api/me/chat-about-sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sms_text: smsContext.sms_text,
+            label: smsContext.label,
+            risk_level: smsContext.risk_level,
+            initial_explanation: smsContext.initial_explanation,
+            history: hist,
+            message: msg,
+          }),
+        });
+        if (out.ai) lastAi = out.ai;
+        chatTurns.push({ role: "assistant", content: out.reply || "(empty reply)" });
+        renderChatThread();
+      } catch (e) {
+        chatTurns.pop();
+        renderChatThread();
+        alert(e.message || "Chat failed.");
+      } finally {
+        $("btn-chat-send").classList.remove("loading");
+        syncChatUi();
+      }
+    };
+
+    function setBadges(risk, pct, prefixes) {
+      risk = (risk || "low").toLowerCase();
+      const rp = (prefixes && prefixes.risk_prefix) || t("risk");
+      const cp = (prefixes && prefixes.confidence_prefix) || t("confidence");
+      const riskLabel = trRisk(risk);
+      const riskEl = $("risk-badge");
+      riskEl.textContent = rp + ": " + riskLabel;
+      riskEl.className = "badge-risk " + risk;
+      const r2 = $("risk-badge-inline");
+      r2.textContent = rp + ": " + riskLabel;
+      r2.className = "badge-risk " + risk;
+      const confCls = risk === "high" ? "high" : risk === "medium" ? "medium" : "low";
+      const cb = $("conf-badge");
+      cb.textContent = cp + ": " + pct + "%";
+      cb.className = "badge-confidence " + confCls;
+      const ci = $("conf-inline");
+      ci.textContent = cp + ": " + pct + "%";
+      ci.className = "badge-confidence " + confCls;
+    }
+
+    function fillHighlightsAndActions(data) {
+      const box = $("sms-highlight-box");
+      const phrases = $("phrase-list");
+      const raw = $("sms") && $("sms").value ? $("sms").value.trim() : "";
+      if (data.highlighted_sms_html && raw) {
+        box.innerHTML = data.highlighted_sms_html;
+        box.hidden = false;
+        $("lbl-highlights").style.display = "";
+      } else if (raw) {
+        box.textContent = raw;
+        box.hidden = false;
+        $("lbl-highlights").style.display = "";
+      } else {
+        box.innerHTML = "";
+        box.hidden = true;
+        $("lbl-highlights").style.display = "none";
+      }
+      const plist = data.suspicious_phrases;
+      if (plist && plist.length) {
+        phrases.innerHTML = plist.map((p) => "<li>" + escapeHtml(p) + "</li>").join("");
+        phrases.hidden = false;
+        $("lbl-phrases").style.display = "";
+      } else {
+        phrases.innerHTML = "";
+        phrases.hidden = true;
+        $("lbl-phrases").style.display = "none";
+      }
+      const ul = $("action-list");
+      const acts = data.recommended_actions;
+      if (acts && acts.length) {
+        ul.innerHTML = acts.map((a) => "<li>" + escapeHtml(a) + "</li>").join("");
+      } else {
+        ul.innerHTML = "<li>" + escapeHtml(data.safety_tips || t("fallback_caution")) + "</li>";
+      }
+    }
+
+    $("btn-check").onclick = async () => {
+      const box = $("result");
+      box.classList.remove("visible", "spam", "safe");
+      const t = $("sms").value.trim();
+      if (!t) return;
+      $("btn-check").classList.add("loading");
+      $("pre-badges").style.display = "none";
+      try {
+        const data = await SmsApp.api("/api/me/check-sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: t, language: $("ui-lang").value || "en" }),
+        });
+        if (data.ai) lastAi = data.ai;
+        renderResult(data, t);
+      } catch (e) {
+        alert(e.message || "Something went wrong.");
+      } finally {
+        $("btn-check").classList.remove("loading");
+      }
+    };
+
+    function renderResult(data, rawSms) {
+      const box = $("result");
+      if (data.mode === "simple") {
+        applySimple(data);
+      } else if (data.mode === "technical") {
+        applyTechnicalAsMember(data, rawSms);
+      } else {
+        alert("Unexpected response from server.");
+        return;
+      }
+      setExplanationBadge(data);
+      fillHighlightsAndActions(data);
+      smsContext = {
+        sms_text: rawSms,
+        label: String(data.filter_label != null ? data.filter_label : data.label || "unknown"),
+        risk_level: data.risk_level || "low",
+        initial_explanation: data.explanation || "",
+      };
+      chatTurns = [];
+      renderChatThread();
+      syncChatUi();
+      box.classList.add("visible");
+      $("pre-badges").style.display = "flex";
+    }
+
+    function setExplanationBadge(data) {
+      const row = $("expl-ai-row");
+      row.innerHTML = "";
+      const src = data.explanation_source || "";
+      const live = src === "openai";
+      const b = document.createElement("span");
+      b.className = "ai-badge " + (live ? "live" : "off");
+      b.textContent = live ? t("ai_summary_live") : t("ai_summary_builtin");
+      row.appendChild(b);
+      const hint = document.createElement("p");
+      hint.className = "ai-hint";
+      const ai = data.ai || {};
+      if (!ai.explanations_ready) {
+        hint.textContent = t("ai_hint_no_key");
+      } else if (!live) {
+        hint.textContent = t("ai_hint_fallback");
+      } else {
+        hint.textContent = t("ai_hint_clear");
+      }
+      row.appendChild(hint);
+    }
+
+    function applySimple(data) {
+      const box = $("result");
+      const spammy =
+        (data.prediction && data.prediction.toLowerCase() === "spam") ||
+        (data.verdict_title || "").toLowerCase().includes("spam") ||
+        (data.filter_label || "").toLowerCase() === "spam";
+      box.classList.toggle("spam", spammy);
+      box.classList.toggle("safe", !spammy);
+      const pct = data.confidence_percent != null ? data.confidence_percent : Math.round((data.probability_spam || 0) * 100);
+      setBadges(data.risk_level, pct, { risk_prefix: data.risk_prefix, confidence_prefix: data.confidence_prefix });
+      const pred = spammy ? t("spam") : t("legitimate");
+      const pb = $("prediction-big");
+      pb.textContent = t("prediction") + ": " + pred;
+      pb.className = "prediction-line " + (spammy ? "spam" : "safe");
+      $("verdict-title").textContent = data.verdict_title || "—";
+      $("verdict-sub").textContent = data.verdict_subtitle || "";
+      $("confidence").textContent = data.confidence_summary || "";
+      const riskLine = (data.risk_explanation || "").trim();
+      const expl = (data.explanation || "").trim();
+      let html = "";
+      if (riskLine) html += "<p><strong>" + escapeHtml(t("risk_level_means")) + "</strong> " + escapeHtml(riskLine) + "</p>";
+      if (expl) {
+        expl.split(/\n+/).forEach((para) => {
+          if (para.trim()) html += "<p>" + escapeHtml(para.trim()) + "</p>";
+        });
+      }
+      $("explanation").innerHTML = html || "<p>" + escapeHtml(t("no_explanation")) + "</p>";
+      $("tips").textContent = data.safety_tips || "";
+    }
+
+    function applyTechnicalAsMember(data, rawSms) {
+      const box = $("result");
+      const spammy = (data.label || "").toLowerCase() === "spam";
+      box.classList.toggle("spam", spammy);
+      box.classList.toggle("safe", !spammy);
+      const pct =
+        data.confidence_percent != null
+          ? data.confidence_percent
+          : data.probability_spam != null
+            ? Math.round(Number(data.probability_spam) * 100)
+            : null;
+      setBadges(data.risk_level, pct != null ? pct : 0, { risk_prefix: data.risk_prefix, confidence_prefix: data.confidence_prefix });
+      const pred = spammy ? t("spam") : t("legitimate");
+      const pb = $("prediction-big");
+      pb.textContent = t("prediction") + ": " + pred;
+      pb.className = "prediction-line " + (spammy ? "spam" : "safe");
+      $("verdict-title").textContent = spammy ? t("likely_spam") : t("likely_safe");
+      $("verdict-sub").textContent = spammy ? t("tech_verdict_spam_sub") : t("tech_verdict_safe_sub");
+      $("confidence").textContent =
+        (memberUiLang() === "hi" ? "अनुमानित स्पैम स्कोर: " : "Estimated spam score: ") +
+        (data.probability_spam != null ? Math.round(Number(data.probability_spam) * 100) : "—") +
+        (memberUiLang() === "hi" ? "% · थ्रेशोल्ड: " : "% · threshold: ") +
+        (data.decision_threshold != null ? data.decision_threshold : "—");
+      const expl = (data.explanation || "").trim();
+      $("explanation").innerHTML = expl
+        ? expl
+            .split(/\n+/)
+            .map((para) => (para.trim() ? "<p>" + escapeHtml(para.trim()) + "</p>" : ""))
+            .join("")
+        : "<p>" + escapeHtml(t("no_explanation")) + "</p>";
+      $("tips").textContent = t("tech_tips_lab");
+    }
+
+    function escapeHtml(s) {
+      const d = document.createElement("div");
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    $("btn-hist").onclick = async () => {
+      $("hist").innerHTML = '<p class="empty-state">' + escapeHtml(t("loading")) + "</p>";
+      try {
+        const rows = await SmsApp.api("/api/me/history");
+        if (!rows.length) {
+          $("hist").innerHTML = '<p class="empty-state">' + escapeHtml(t("no_checks")) + "</p>";
+          return;
+        }
+        $("hist").innerHTML = rows
+          .map((r) => {
+            const spammy = r.label === "spam" || (r.prediction_display || "").toLowerCase() === "spam";
+            const pred = spammy ? t("spam") : t("legitimate");
+            const conf =
+              r.confidence_percent != null
+                ? r.confidence_percent
+                : Math.round(Number(r.probability_spam || 0) * 100);
+            const reason = r.reason_summary || (r.explanation || "").split("\n")[0] || "—";
+            const advice = r.advice_summary || "";
+            return (
+              '<article class="hist-card">' +
+              '<div class="meta">' +
+              escapeHtml(r.created_at) +
+              " · " +
+              escapeHtml(t("hist_risk")) +
+              ": " +
+              escapeHtml(trRisk(r.risk_level)) +
+              "</div>" +
+              '<p class="preview">' +
+              escapeHtml((r.text_preview || "").slice(0, 200)) +
+              ((r.text_preview || "").length > 200 ? "…" : "") +
+              "</p>" +
+              '<p class="prediction ' +
+              (spammy ? "spam" : "safe") +
+              '">' +
+              escapeHtml(t("hist_pred")) +
+              ": " +
+              escapeHtml(pred) +
+              "</p>" +
+              '<p class="confidence">' +
+              escapeHtml(t("hist_conf")) +
+              ": " +
+              conf +
+              "%</p>" +
+              '<p class="reason"><strong>' +
+              escapeHtml(t("hist_reason")) +
+              ":</strong> " +
+              escapeHtml(reason.slice(0, 280)) +
+              (reason.length > 280 ? "…" : "") +
+              "</p>" +
+              (advice
+                ? '<p class="advice"><strong>' +
+                  escapeHtml(t("hist_advice")) +
+                  ":</strong> " +
+                  escapeHtml(advice) +
+                  "</p>"
+                : "") +
+              "</article>"
+            );
+          })
+          .join("");
+      } catch (e) {
+        $("hist").innerHTML = '<p class="empty-state">' + escapeHtml(t("history_load_fail")) + "</p>";
+      }
+    };
+  </script>
+</body>
+</html>

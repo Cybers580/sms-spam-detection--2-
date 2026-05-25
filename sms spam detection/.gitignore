@@ -1,0 +1,23 @@
+.venv/
+venv/
+__pycache__/
+.ipynb_checkpoints/
+notebooks/*_executed.ipynb
+*.pyc
+.DS_Store
+
+# Regenerate with: python scripts/run_preprocessing.py
+data/processed/*.npz
+data/processed/*.joblib
+data/processed/*.csv
+data/processed/preprocessing_summary.json
+
+# Scoring bundle (train locally or copy from Kaggle; joblib is often large)
+models/week6/*.joblib
+models/hindi/*.joblib
+
+# Local app DB and uploads (multi-user)
+data/app.db
+data/uploads/
+data/experiments/
+.env

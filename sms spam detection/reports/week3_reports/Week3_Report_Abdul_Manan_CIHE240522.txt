@@ -1,0 +1,134 @@
+================================================================================
+WEEK 3 WEEKLY PROGRESS REPORT
+================================================================================
+Name:           Abdul Manan
+Student ID:     CIHE240522
+Project:        SMS Spam Detection (Machine Learning)
+Week:           3
+Dates covered:  [Enter your actual week dates here]
+================================================================================
+
+1. SUMMARY OF WEEKLY PROGRESS
+--------------------------------------------------------------------------------
+Briefly describe the progress made this week in project implementation.
+Highlight key achievements, completed tasks, and any milestones reached.
+
+Response:
+
+This week I covered PREPROCESSING_Pipeline.md Sections 6–8: cybersecurity-oriented
+engineered features, stratified 70/15/15 splitting, and saved artifacts. I also
+related the baseline LogisticRegression settings to Week 2 class imbalance.
+
+Achievements:
+- Feature → threat mapping table for the report: e.g. url_count and email_count
+  align with phishing/smishing link delivery; smishing_term_hits captures
+  urgency/prize language; long_digit_run_count with fake reference codes;
+  non_alnum_ratio for anomalous punctuation density.
+- Verified stratified split procedure in stratified_train_val_test(): first
+  70/30 with stratify=y, then split the 30% holdout 50/50 for val/test — yields
+  15% + 15% with stratification preserved.
+- Audited artifact list: train.csv, val.csv, test.csv; X_train_combined.npz,
+  X_val_combined.npz, X_test_combined.npz; y_train.npy, y_val.npy, y_test.npy;
+  preprocessing_artifacts.joblib; preprocessing_summary.json.
+- Explained in the group doc why week3.ipynb uses class_weight='balanced' for
+  LogisticRegression given ~78% ham / ~22% spam in the original distribution.
+
+
+2. FUNCTIONS / PROCEDURES IMPLEMENTED
+--------------------------------------------------------------------------------
+List the specific functions, modules, or procedures implemented during the week.
+You can provide an important code segment of functions, modules or procedures.
+Mention whether they were tested and verified.
+
+Response:
+
+Reviewed and documented engineered features from engineer_domain_numeric_features():
+char_len, word_count, digit_count, upper_ratio (from case-preserved text),
+exclaim_count, url_count, email_count, smishing_term_hits, long_digit_run_count,
+non_alnum_ratio — used as inputs to IQRCapper → Imputer → Scaler stack.
+
+Split code reference:
+    X_train, X_temp, y_train, y_temp = train_test_split(
+        X, y, test_size=0.30, stratify=y, random_state=RANDOM_STATE)
+    X_val, X_test, y_val, y_test = train_test_split(
+        X_temp, y_temp, test_size=0.50, stratify=y_temp, random_state=RANDOM_STATE)
+
+Baseline (verified on validation set):
+    LogisticRegression(max_iter=2000, class_weight="balanced", random_state=42)
+
+Validation macro-F1 ~0.94; spam class F1 ~0.91 with confusion matrix
+[[1160,41],[24,315]] on 1540 validation samples.
+
+
+3. CHALLENGES FACED & PROBLEM-SOLVING APPROACH
+--------------------------------------------------------------------------------
+Mention any technical challenges encountered. Describe how you addressed or
+attempted to solve these issues. Mention if you required additional resources
+or external help.
+
+Response:
+
+- Balancing security storytelling with statistical caution: lexicon hits are
+  heuristic, not ground truth for attack classification — addressed by wording
+  "proxy features" in documentation.
+- Ensuring PREPROCESSING_Pipeline.md lists the same 10 numeric_dim as
+  preprocessing_summary.json — cross-checked json shows numeric_dim 10.
+
+No external help beyond NCSC-style smishing references already used in Week 2.
+
+
+4. FEEDBACK FROM SUPERVISOR & HOW IT WAS ADDRESSED
+--------------------------------------------------------------------------------
+Summarize feedback received from the supervisor. Explain the changes or
+improvements made based on this feedback. If feedback was not fully addressed,
+mention the reasons and plan to complete it.
+
+Response:
+
+Supervisor/module brief asked to tie ML steps to cybersecurity context — addressed
+via feature–threat table and explicit mention of smishing in Section 6.
+
+Insert actual supervisor comments if you received different feedback.
+
+
+5. PLAN FOR NEXT WEEK
+--------------------------------------------------------------------------------
+Outline what you plan to implement in the next week. List expected deliverables
+or milestones. Mention any anticipated challenges and how you plan to overcome
+them.
+
+Response:
+
+- Produce confusion-matrix figure for validation for each competing model.
+- Draft "limitations" paragraph: ML filter complements user education and
+  carrier controls, does not replace them.
+
+Anticipated challenge: time to align everyone's notebook outputs into one figure
+style — will use a shared matplotlib seaborn theme.
+
+
+6. ADDITIONAL NOTES OR REQUESTS FOR SUPERVISOR
+--------------------------------------------------------------------------------
+Mention if any additional guidance, resources, or clarifications are needed.
+Any special updates related to project progress.
+
+Response:
+
+- Request: one example of acceptable "cybersecurity mapping" depth (half page vs
+  one paragraph).
+
+
+7. PROGRESS STATUS CHECKLIST
+--------------------------------------------------------------------------------
+Task                                              Completed?    Comments
+--------------------------------------------------------------------------------
+Implemented planned functions/modules             Yes           §6–8 + mapping table
+Addressed supervisor feedback                     Yes           Security linkage added
+Tested implemented features                       Yes           Reviewed baseline metrics
+Updated documentation                             Yes           Pipeline artifact list
+Identified next week’s tasks                      Yes           Figures + limitations text
+
+
+================================================================================
+END OF REPORT — Abdul Manan (CIHE240522)
+================================================================================

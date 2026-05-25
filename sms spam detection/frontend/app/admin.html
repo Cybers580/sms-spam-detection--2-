@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin dashboard — SMS Guard</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="top-nav">
+      <div class="nav-brand">
+        <div class="nav-logo admin">AD</div>
+        <div>
+          <strong>SMS Guard</strong>
+          <span>Administrator</span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <span class="nav-pill" id="who"></span>
+        <button type="button" class="btn btn-primary" id="btn-refresh">Refresh data</button>
+        <a href="/app/user" class="btn btn-ghost" style="text-decoration:none;display:inline-block">Member view</a>
+        <a href="/app/researcher" class="btn btn-ghost" style="text-decoration:none;display:inline-block">Research lab</a>
+        <button type="button" class="btn btn-ghost" id="btn-out">Sign out</button>
+      </div>
+    </header>
+    <main class="main">
+      <div class="admin-layout">
+        <aside class="admin-side">
+          <strong>Jump to</strong>
+          <a href="#overview">Overview widgets</a>
+          <a href="#user-mgmt">A. User management</a>
+          <a href="#model-mgmt">B. Model management</a>
+          <a href="#monitoring">C. System monitoring</a>
+          <a href="#security">D. Security</a>
+        </aside>
+        <div>
+          <h1 class="page-title" id="overview">Admin dashboard</h1>
+          <p class="page-lead">Operate users, production models, observability, and security from one place.</p>
+
+          <div class="widget-grid" id="widgets"></div>
+
+          <section class="admin-section" id="user-mgmt">
+            <h2>A. User management</h2>
+            <p class="section-lead">Approve or reject sign-ups, assign roles, deactivate accounts, or permanently remove a user and their data.</p>
+            <div class="card-d">
+              <div class="row-tools" style="margin-bottom: 1rem">
+                <label style="color:var(--muted);font-size:0.85rem">Filter</label>
+                <select id="user-filter" style="padding:0.45rem;border-radius:8px;background:var(--bg2);color:var(--text);border:1px solid var(--border);">
+                  <option value="all">All users</option>
+                  <option value="active">Active only</option>
+                  <option value="inactive">Inactive only</option>
+                  <option value="pending">Pending approval</option>
+                </select>
+                <button type="button" class="btn btn-ghost" id="btn-users">Reload directory</button>
+              </div>
+              <div style="overflow-x: auto">
+                <table class="data-table" id="user-table"></table>
+              </div>
+            </div>
+          </section>
+
+          <section class="admin-section" id="model-mgmt">
+            <h2>B. Model management</h2>
+            <p class="section-lead">Inspect trained experiments, activate one for production, and compare metric snapshots.</p>
+            <div class="card-d" style="margin-bottom: 1.25rem">
+              <h3 style="margin-top:0;font-size:0.85rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">Production activation</h3>
+              <p class="ai-hint">Sets system paths from the experiment artifact folder (LR bundle + manifest; DistilBERT folder if present).</p>
+              <div class="row-tools">
+                <input type="number" id="act-exp" placeholder="Experiment ID" />
+                <button type="button" class="btn btn-primary" id="btn-act">Activate for production</button>
+              </div>
+              <pre class="pre-block" id="act-out" style="max-height: 140px;margin-top:0.75rem">{}</pre>
+            </div>
+            <div class="grid-2">
+              <div class="card-d">
+                <h3 style="margin-top:0;font-size:0.85rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">Trained models (experiments)</h3>
+                <button type="button" class="btn btn-ghost" id="btn-experiments">Load list</button>
+                <div style="max-height:280px;overflow:auto;margin-top:0.75rem">
+                  <table class="data-table" id="exp-table"></table>
+                </div>
+              </div>
+              <div class="card-d">
+                <h3 style="margin-top:0;font-size:0.85rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">Compare experiments</h3>
+                <p class="ai-hint">Enter two experiment IDs to compare stored metrics (accuracy, F1, etc. when available).</p>
+                <div class="row-tools">
+                  <input type="number" id="cmp-a" placeholder="Experiment A" />
+                  <input type="number" id="cmp-b" placeholder="Experiment B" />
+                  <button type="button" class="btn btn-primary" id="btn-cmp">Compare</button>
+                </div>
+                <div class="compare-grid" style="margin-top:1rem">
+                  <pre class="pre-block" id="cmp-out-a" style="max-height:220px">A —</pre>
+                  <pre class="pre-block" id="cmp-out-b" style="max-height:220px">B —</pre>
+                </div>
+              </div>
+            </div>
+            <div class="card-d" style="margin-top:1.25rem">
+              <h3 style="margin-top:0;font-size:0.85rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">Current vs previous (auto)</h3>
+              <p class="ai-hint">Based on the experiment that matches the active production bundle and the latest other completed run with metrics.</p>
+              <div class="compare-grid">
+                <pre class="pre-block" id="auto-cmp-a" style="max-height:200px">{}</pre>
+                <pre class="pre-block" id="auto-cmp-b" style="max-height:200px">{}</pre>
+              </div>
+            </div>
+          </section>
+
+          <section class="admin-section" id="monitoring">
+            <h2>C. System monitoring</h2>
+            <p class="section-lead">SMS volume trends, OpenAI usage counters (successful API calls we recorded), authentication noise, and audit history.</p>
+            <div class="grid-2">
+              <div class="card-d">
+                <h3 style="margin-top:0;font-size:0.85rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">Spam / volume trend (14d)</h3>
+                <div style="overflow-x:auto">
+                  <table class="trend-table" id="trend-table"></table>
+                </div>
+              </div>
+              <div class="card-d">
+                <h3 style="margin-top:0;font-size:0.85rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">OpenAI usage (server tally)</h3>
+                <p class="ai-hint">Increments when a request completes with a live OpenAI response (explanations + chat).</p>
+                <pre class="pre-block" id="openai-usage" style="max-height:120px"></pre>
+                <h3 style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin:1rem 0 0.5rem">Failed sign-ins (recent)</h3>
+                <div style="max-height:180px;overflow:auto">
+                  <table class="data-table" id="fail-table"></table>
+                </div>
+              </div>
+            </div>
+            <div class="card-d" style="margin-top:1.25rem">
+              <h3 style="margin-top:0;font-size:0.85rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">Audit log (latest)</h3>
+              <div style="max-height:240px;overflow:auto">
+                <table class="data-table" id="audit-table"></table>
+              </div>
+            </div>
+          </section>
+
+          <section class="admin-section" id="security">
+            <h2>D. Security controls</h2>
+            <p class="section-lead">Platform flags and integration posture. API secrets stay in environment files—not in this database.</p>
+            <div class="card-d">
+              <div class="row-tools" style="align-items:center">
+                <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;color:var(--text)">
+                  <input type="checkbox" id="cb-2fa" /> Enforce two-factor (policy flag; TOTP flow not yet wired)
+                </label>
+                <button type="button" class="btn btn-primary" id="btn-save-2fa">Save policy</button>
+              </div>
+              <p class="ai-hint" id="sec-openai"></p>
+              <p class="ai-hint" id="sec-suspicious"></p>
+              <p class="ai-hint" style="margin-top:0.75rem">
+                <strong>Manage API keys:</strong> Edit <code>.env</code> on the server (e.g. <code>OPENAI_API_KEY</code>), then restart uvicorn. Keys are never stored through this UI.
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/static/js/shared.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let dash = null;
+
+    async function boot() {
+      const u = await SmsApp.requireRole(["admin"]);
+      if (!u) return;
+      $("who").textContent = u.email;
+      await loadDashboard();
+      $("btn-users").click();
+      $("btn-experiments").click();
+    }
+    boot();
+
+    $("btn-out").onclick = () => SmsApp.logout();
+    $("btn-refresh").onclick = () => loadDashboard();
+
+    function escapeHtml(s) {
+      const d = document.createElement("div");
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    async function loadDashboard() {
+      try {
+        dash = await SmsApp.api("/api/admin/dashboard");
+        const w = dash.widgets;
+        const items = [
+          ["total_users", "Total users"],
+          ["pending_approvals", "Pending approvals"],
+          ["active_users", "Active users"],
+          ["inactive_users", "Inactive"],
+          ["active_model_experiment_id", "Active model (exp #)"],
+          ["sms_checked_today", "SMS checked today"],
+          ["spam_rate_today_pct", "Spam rate today %"],
+          ["openai_calls_total", "OpenAI calls (total)"],
+          ["failed_logins_24h", "Failed logins 24h"],
+        ];
+        $("widgets").innerHTML = items
+          .map(([k, label]) => {
+            let v = w[k];
+            if (v === null || v === undefined) v = "—";
+            const extra = k === "active_model_experiment_id" && w.active_model_name
+              ? " · " + escapeHtml(w.active_model_name)
+              : "";
+            return (
+              "<div class='widget" +
+              (k === "pending_approvals" && w[k] > 0 ? " accent" : "") +
+              "'><div class='wv'>" +
+              escapeHtml(String(v)) +
+              extra +
+              "</div><div class='wk'>" +
+              escapeHtml(label) +
+              "</div></div>"
+            );
+          })
+          .join("");
+
+        const trends = dash.trends || [];
+        $("trend-table").innerHTML =
+          "<tr><th>Date</th><th>Checks</th><th>Spam</th><th>Spam %</th></tr>" +
+          trends
+            .map(
+              (t) =>
+                "<tr><td>" +
+                escapeHtml(t.date) +
+                "</td><td>" +
+                t.total +
+                "</td><td>" +
+                t.spam +
+                "</td><td>" +
+                t.spam_rate_pct +
+                "%</td></tr>"
+            )
+            .join("");
+
+        $("auto-cmp-a").textContent = JSON.stringify(dash.model_compare?.current || {}, null, 2);
+        $("auto-cmp-b").textContent = JSON.stringify(dash.model_compare?.previous || {}, null, 2);
+
+        $("openai-usage").textContent = JSON.stringify(
+          {
+            explain_calls: w.openai_explain_calls,
+            chat_calls: w.openai_chat_calls,
+            total: w.openai_calls_total,
+          },
+          null,
+          2
+        );
+
+        const sec = dash.security || {};
+        $("cb-2fa").checked = !!sec.enforce_2fa;
+        $("sec-openai").innerHTML =
+          sec.openai_key_configured
+            ? "<span class='badge-ok'>OpenAI key configured in environment</span> (explanations/chat available if the package is installed)."
+            : "<span class='badge-warn'>No OPENAI_API_KEY detected</span> in the environment loaded by the server.";
+        const sus = sec.suspicious || [];
+        $("sec-suspicious").innerHTML =
+          sus.length > 0
+            ? "<strong>Suspicious:</strong> " +
+              sus.map((x) => escapeHtml(x.email) + " (" + x.failures + " fails/24h)").join("; ")
+            : "No emails crossed the failure-rate guess threshold in the last 24h.";
+
+        const fails = dash.recent_failed_logins || [];
+        $("fail-table").innerHTML =
+          "<tr><th>When</th><th>Email</th><th>IP</th></tr>" +
+          fails
+            .map(
+              (r) =>
+                "<tr><td>" +
+                escapeHtml(r.created_at) +
+                "</td><td>" +
+                escapeHtml(r.attempted_email) +
+                "</td><td>" +
+                escapeHtml(r.ip_address || "—") +
+                "</td></tr>"
+            )
+            .join("");
+
+        const aud = dash.recent_audit || [];
+        $("audit-table").innerHTML =
+          "<tr><th>When</th><th>Action</th><th>Actor</th><th>Detail</th></tr>" +
+          aud
+            .map(
+              (r) =>
+                "<tr><td>" +
+                escapeHtml(r.created_at) +
+                "</td><td>" +
+                escapeHtml(r.action) +
+                "</td><td>" +
+                (r.actor_user_id != null ? "#" + r.actor_user_id : "—") +
+                "</td><td style='max-width:240px;word-break:break-word'>" +
+                escapeHtml((r.detail || "").slice(0, 200)) +
+                "</td></tr>"
+            )
+            .join("");
+      } catch (e) {
+        alert(e.message || "Dashboard failed");
+      }
+    }
+
+    $("user-filter").onchange = () => $("btn-users").click();
+
+    $("btn-users").onclick = async () => {
+      const tbl = $("user-table");
+      tbl.innerHTML =
+        "<tr><th>ID</th><th>Email</th><th>Role</th><th>Approved</th><th>Active</th><th>Actions</th></tr>";
+      const flt = $("user-filter").value;
+      try {
+        const rows = await SmsApp.api("/api/admin/users");
+        rows.forEach((u) => {
+          if (flt === "active" && !u.is_active) return;
+          if (flt === "inactive" && u.is_active) return;
+          if (flt === "pending" && u.is_approved) return;
+          const tr = document.createElement("tr");
+          const roleSel =
+            "<select data-uid='" +
+            u.id +
+            "' style='padding:0.2rem;border-radius:6px;background:var(--bg2);color:var(--text);border:1px solid var(--border)'>" +
+            ["admin", "researcher", "user"]
+              .map((r) => "<option value='" + r + "' " + (u.role === r ? "selected" : "") + ">" + r + "</option>")
+              .join("") +
+            "</select>";
+          tr.innerHTML =
+            "<td>" +
+            u.id +
+            "</td><td>" +
+            escapeHtml(u.email) +
+            "</td><td>" +
+            roleSel +
+            "</td><td>" +
+            u.is_approved +
+            "</td><td>" +
+            u.is_active +
+            '</td><td style="white-space:nowrap">' +
+            "<button class='btn btn-ghost btn-sm' data-ap='" +
+            u.id +
+            "'>Approve</button> " +
+            "<button class='btn btn-ghost btn-sm' data-rj='" +
+            u.id +
+            "'>Reject</button> " +
+            "<button class='btn btn-ghost btn-sm' data-ban='" +
+            u.id +
+            "'>Deactivate</button> " +
+            "<button class='btn btn-danger-ghost btn-sm' data-del='" +
+            u.id +
+            "'>Delete</button>" +
+            "</td>";
+          tbl.appendChild(tr);
+        });
+        tbl.querySelectorAll("[data-ap]").forEach((b) => {
+          b.onclick = async () => {
+            await SmsApp.api("/api/admin/users/" + b.dataset.ap, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ is_approved: true }),
+            });
+            loadDashboard();
+            $("btn-users").click();
+          };
+        });
+        tbl.querySelectorAll("[data-rj]").forEach((b) => {
+          b.onclick = async () => {
+            await SmsApp.api("/api/admin/users/" + b.dataset.rj, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ is_approved: false }),
+            });
+            loadDashboard();
+            $("btn-users").click();
+          };
+        });
+        tbl.querySelectorAll("select[data-uid]").forEach((sel) => {
+          sel.onchange = async () => {
+            const id = sel.dataset.uid;
+            try {
+              await SmsApp.api("/api/admin/users/" + id, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ role: sel.value }),
+              });
+              loadDashboard();
+              $("btn-users").click();
+            } catch (e) {
+              alert(e.message);
+            }
+          };
+        });
+        tbl.querySelectorAll("[data-ban]").forEach((b) => {
+          b.onclick = async () => {
+            if (!confirm("Deactivate this user?")) return;
+            await SmsApp.api("/api/admin/users/" + b.dataset.ban, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ is_active: false }),
+            });
+            loadDashboard();
+            $("btn-users").click();
+          };
+        });
+        tbl.querySelectorAll("[data-del]").forEach((b) => {
+          b.onclick = async () => {
+            if (!confirm("Permanently DELETE this user and their datasets/experiments/history?")) return;
+            try {
+              await SmsApp.api("/api/admin/users/" + b.dataset.del, { method: "DELETE" });
+              loadDashboard();
+              $("btn-users").click();
+            } catch (e) {
+              alert(e.message);
+            }
+          };
+        });
+      } catch (e) {
+        tbl.innerHTML = "<tr><td colspan='6'>Error</td></tr>";
+      }
+    };
+
+    $("btn-experiments").onclick = async () => {
+      const t = $("exp-table");
+      t.innerHTML =
+        "<tr><th>ID</th><th>Name</th><th>Type</th><th>Status</th><th>Metrics</th></tr>";
+      try {
+        const rows = await SmsApp.api("/api/admin/experiments");
+        rows.forEach((e) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            "<td>" +
+            e.id +
+            "</td><td>" +
+            escapeHtml(e.name) +
+            "</td><td>" +
+            escapeHtml(e.model_type) +
+            "</td><td>" +
+            escapeHtml(e.status) +
+            "</td><td>" +
+            (e.has_metrics ? "yes" : "—") +
+            "</td>";
+          t.appendChild(tr);
+        });
+      } catch (e) {
+        t.innerHTML = "<tr><td colspan='5'>Error</td></tr>";
+      }
+    };
+
+    $("btn-act").onclick = async () => {
+      try {
+        const o = await SmsApp.api("/api/admin/production-model", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ experiment_id: Number($("act-exp").value) }),
+        });
+        $("act-out").textContent = JSON.stringify(o, null, 2);
+        loadDashboard();
+      } catch (e) {
+        $("act-out").textContent = e.message;
+      }
+    };
+
+    $("btn-cmp").onclick = async () => {
+      const a = $("cmp-a").value;
+      const b = $("cmp-b").value;
+      if (!a || !b) return;
+      try {
+        const o = await SmsApp.api("/api/admin/compare-models?a=" + encodeURIComponent(a) + "&b=" + encodeURIComponent(b));
+        $("cmp-out-a").textContent = JSON.stringify(o.a, null, 2);
+        $("cmp-out-b").textContent = JSON.stringify(o.b, null, 2);
+      } catch (e) {
+        $("cmp-out-a").textContent = e.message;
+      }
+    };
+
+    $("btn-save-2fa").onclick = async () => {
+      try {
+        await SmsApp.api("/api/admin/system-config", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enforce_2fa: $("cb-2fa").checked }),
+        });
+        alert("Policy saved.");
+        loadDashboard();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+  </script>
+  <style>
+    .btn-sm { font-size: 0.78rem; padding: 0.35rem 0.6rem; }
+  </style>
+</body>
+</html>

@@ -1,0 +1,28 @@
+kagglehub>=0.3.0
+pandas>=2.0.0
+numpy>=1.24.0
+matplotlib>=3.7.0
+seaborn>=0.13.0
+scipy>=1.11.0
+# Pin for compatibility with joblib pickles from Kaggle (often sklearn 1.6.x)
+scikit-learn>=1.6.0,<1.7
+joblib>=1.3.0
+jupyter>=1.0.0
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+emoji>=2.10.0
+torch>=2.0.0
+transformers>=4.36.0
+datasets>=2.16.0
+sqlalchemy>=2.0.0
+pymysql>=1.1.0
+passlib[bcrypt]>=1.7.4
+# passlib 1.7.x breaks with bcrypt 4.1+ (__about__ removed)
+bcrypt>=4.0.0,<4.1.0
+python-jose[cryptography]>=3.3.0
+python-multipart>=0.0.6
+openai>=1.12.0
+email-validator>=2.0.0
+python-dotenv>=1.0.0
+pytest>=8.0.0
+httpx>=0.27.0

@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Researcher dashboard — SMS Guard</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+  <style>
+    .rw-widgets { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
+    .rw-w { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem 1rem; }
+    .rw-w h4 { margin: 0 0 0.25rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+    .rw-w .val { font-size: 1.35rem; font-weight: 700; margin: 0; line-height: 1.2; }
+    .rw-w .sub { font-size: 0.8rem; color: var(--muted); margin: 0.35rem 0 0; }
+    .rw-section { margin-top: 1.75rem; scroll-margin-top: 72px; }
+    .rw-section h2 { font-size: 1.05rem; margin: 0 0 0.75rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--border); }
+    .rw-label-chart { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.35rem; max-width: 420px; }
+    .rw-bar-row { display: grid; grid-template-columns: 72px 1fr 48px; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+    .rw-bar-track { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+    .rw-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent, #5b8cff), #9b7dff); border-radius: 4px; min-width: 2px; }
+    .rw-model-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.5rem; margin: 0.5rem 0; }
+    .rw-model-grid label { display: flex; align-items: center; gap: 0.35rem; cursor: pointer; font-size: 0.9rem; }
+    .rw-out { min-height: 120px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="top-nav">
+      <div class="nav-brand">
+        <div class="nav-logo researcher">LAB</div>
+        <div>
+          <strong>SMS Guard</strong>
+          <span>Researcher dashboard</span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <span class="nav-pill" id="who"></span>
+        <a href="/app/user" class="btn btn-ghost" style="text-decoration:none;display:inline-block">Member view</a>
+        <a href="/app/admin" class="btn btn-ghost" id="link-admin" style="display:none;text-decoration:none">Admin</a>
+        <button type="button" class="btn btn-ghost" id="btn-out">Sign out</button>
+      </div>
+    </header>
+    <main class="main">
+      <div class="app-tabs" id="main-tabs">
+        <button type="button" class="active" data-page="dash">Dashboard</button>
+        <button type="button" data-page="profile">Profile settings</button>
+      </div>
+
+      <div id="page-dash">
+        <h1 class="page-title">Researcher dashboard</h1>
+        <p class="page-lead">
+          Manage datasets, train Logistic Regression or DistilBERT, review evaluation metrics, package models for review, and inspect errors with optional OpenAI commentary.
+        </p>
+
+        <div class="rw-widgets" id="rw-widgets">
+          <div class="rw-w"><h4>Dataset rows</h4><p class="val" id="w-rows">—</p><p class="sub" id="w-dsets">—</p></div>
+          <div class="rw-w"><h4>Models trained</h4><p class="val" id="w-trained">—</p><p class="sub">completed runs</p></div>
+          <div class="rw-w"><h4>Best accuracy</h4><p class="val" id="w-acc">—</p><p class="sub">on held-out test</p></div>
+          <div class="rw-w"><h4>Latest misclass rate</h4><p class="val" id="w-mis">—</p><p class="sub">FP+FN / test n</p></div>
+          <div class="rw-w"><h4>Current experiment</h4><p class="val" id="w-cur" style="font-size:1rem">—</p><p class="sub" id="w-cur-sub">—</p></div>
+        </div>
+
+        <div class="card-d rw-section" id="sec-a">
+          <h2>A. Dataset management</h2>
+          <div class="grid-2">
+            <div>
+              <h3>Upload CSV</h3>
+              <div class="f-field"><label>File</label><input type="file" id="ds-file" accept=".csv" /></div>
+              <div class="row-tools">
+                <input type="text" id="ds-textcol" placeholder="Text column" value="text" />
+                <input type="text" id="ds-labelcol" placeholder="Label column" value="target" />
+                <button type="button" class="btn btn-primary" id="btn-upload">Upload</button>
+              </div>
+            </div>
+            <div>
+              <h3>Active dataset ID</h3>
+              <div class="row-tools">
+                <input type="number" id="dataset-id" placeholder="Dataset ID" />
+                <button type="button" class="btn btn-ghost" id="btn-preview">Preview rows</button>
+                <button type="button" class="btn btn-ghost" id="btn-profile">Profile &amp; duplicates</button>
+              </div>
+              <p class="ai-hint" style="margin-top:0.5rem">Profile includes label distribution and duplicate counts (raw text vs cleaned text).</p>
+            </div>
+          </div>
+          <div id="label-chart-wrap" style="margin-top:1rem;display:none">
+            <p style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin:0 0 0.35rem">Label distribution</p>
+            <div class="rw-label-chart" id="label-chart"></div>
+          </div>
+          <pre class="pre-block rw-out" id="ds-out" style="margin-top:1rem">Upload or load a profile to see JSON here.</pre>
+        </div>
+
+        <div class="card-d rw-section" id="sec-b">
+          <h2>B. Model training</h2>
+          <p class="ai-hint">Choose a model family, set hyperparameters, then train on the dataset ID above.</p>
+          <div class="rw-model-grid" id="model-pick">
+            <label><input type="radio" name="model" value="lr" checked /> Logistic regression + TF-IDF</label>
+            <label><input type="radio" name="model" value="distilbert" /> DistilBERT (quick fine-tune)</label>
+            <label><input type="radio" name="model" value="bert" /> BERT (not in-app)</label>
+            <label><input type="radio" name="model" value="llama" /> LLaMA variant (not in-app)</label>
+          </div>
+          <div class="row-tools" style="flex-wrap:wrap;margin:0.75rem 0">
+            <input type="number" id="tr-ds" placeholder="Dataset ID" />
+            <input type="text" id="tr-name" placeholder="Experiment name" value="exp_ui" style="min-width:140px" />
+          </div>
+          <div id="hp-lr" class="row-tools" style="flex-wrap:wrap;gap:0.5rem">
+            <label style="font-size:0.85rem">test holdout <input type="number" id="hp-lr-hold" value="0.3" step="0.05" min="0.1" max="0.49" style="width:4rem" /></label>
+            <label style="font-size:0.85rem">val fraction <input type="number" id="hp-lr-val" value="0.5" step="0.05" min="0.1" max="0.49" style="width:4rem" /></label>
+            <label style="font-size:0.85rem">max_iter <input type="number" id="hp-lr-it" value="2500" min="100" style="width:5rem" /></label>
+            <label style="font-size:0.85rem">tfidf max <input type="number" id="hp-lr-tf" value="6000" min="500" style="width:5rem" /></label>
+          </div>
+          <div id="hp-hf" class="row-tools" style="flex-wrap:wrap;gap:0.5rem;display:none">
+            <label style="font-size:0.85rem">max_train <input type="number" id="hp-hf-mt" value="600" min="50" style="width:4.5rem" /></label>
+            <label style="font-size:0.85rem">epochs <input type="number" id="hp-hf-ep" value="1" min="1" max="5" style="width:3rem" /></label>
+            <label style="font-size:0.85rem">batch <input type="number" id="hp-hf-bs" value="8" min="1" style="width:3rem" /></label>
+            <label style="font-size:0.85rem">max_len <input type="number" id="hp-hf-ml" value="128" min="32" style="width:3.5rem" /></label>
+            <label style="font-size:0.85rem">lr <input type="number" id="hp-hf-lr" value="0.00002" step="0.00001" style="width:5.5rem" /></label>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-train" style="margin-top:0.75rem">Start training</button>
+          <pre class="pre-block rw-out" id="train-out" style="margin-top:1rem">{}</pre>
+        </div>
+
+        <div class="card-d rw-section" id="sec-c">
+          <h2>C. Evaluation</h2>
+          <div class="row-tools">
+            <input type="number" id="exp-id" placeholder="Experiment ID" />
+            <button type="button" class="btn btn-primary" id="btn-eval">Load evaluation bundle</button>
+            <button type="button" class="btn btn-ghost" id="btn-exp-detail">Full metrics JSON</button>
+            <button type="button" class="btn btn-ghost" id="btn-list">Refresh experiment list</button>
+          </div>
+          <pre class="pre-block rw-out" id="eval-out">Choose an experiment ID.</pre>
+        </div>
+
+        <div class="card-d rw-section" id="sec-d">
+          <h2>D. Model deployment workflow</h2>
+          <p class="ai-hint">Artifacts are saved under each experiment folder. Mark candidates and submit to admin for production approval (admin queue shows <code>submitted_for_review</code>).</p>
+          <div class="row-tools" style="flex-wrap:wrap">
+            <input type="number" id="dep-exp" placeholder="Experiment ID" />
+            <input type="text" id="dep-version" placeholder="Version tag (e.g. v1.2-lr)" style="min-width:180px" />
+          </div>
+          <div class="f-field" style="margin-top:0.5rem">
+            <label for="dep-notes">Notes</label>
+            <textarea id="dep-notes" class="ta-lg" style="min-height:72px" maxlength="4000" placeholder="Optional notes for reviewers…"></textarea>
+          </div>
+          <div class="row-tools" style="margin-top:0.75rem">
+            <label style="font-size:0.9rem"><input type="checkbox" id="dep-candidate" /> Mark as deployment candidate</label>
+            <button type="button" class="btn btn-primary" id="btn-dep-save">Save deployment metadata</button>
+            <button type="button" class="btn btn-ghost" id="btn-dep-submit">Submit for admin review</button>
+          </div>
+          <pre class="pre-block rw-out" id="dep-out">—</pre>
+        </div>
+
+        <div class="card-d rw-section" id="sec-e">
+          <h2>E. Explainability &amp; analysis</h2>
+          <div class="grid-2">
+            <div>
+              <h3>Top spam keywords &amp; FP/FN samples</h3>
+              <div class="row-tools">
+                <button type="button" class="btn btn-primary" id="btn-insights">Load insights</button>
+              </div>
+              <pre class="pre-block rw-out" id="insight-out" style="margin-top:0.75rem">{}</pre>
+            </div>
+            <div>
+              <h3>Token highlights (DistilBERT attention or LR keyword overlap)</h3>
+              <textarea id="hl-text" class="ta-lg" maxlength="4000" placeholder="SMS to explain…"></textarea>
+              <button type="button" class="btn btn-ghost" id="btn-highlights" style="margin-top:0.5rem">Fetch highlights</button>
+              <pre class="pre-block rw-out" id="hl-out" style="margin-top:0.75rem">{}</pre>
+            </div>
+          </div>
+          <div style="margin-top:1.25rem">
+            <h3>OpenAI interpretation (difficult cases)</h3>
+            <p class="ai-hint">Requires OPENAI_API_KEY. Provide gold vs predicted labels if you are inspecting a misclassification.</p>
+            <div class="row-tools" style="flex-wrap:wrap;margin:0.5rem 0">
+              <input type="text" id="int-gold" placeholder="Gold label (optional)" style="min-width:100px" />
+              <input type="text" id="int-pred" placeholder="Predicted label" value="spam" style="min-width:100px" />
+              <input type="number" id="int-p" placeholder="P(spam) optional" step="0.01" min="0" max="1" style="width:8rem" />
+            </div>
+            <textarea id="int-text" class="ta-lg" maxlength="8000" placeholder="Message text…"></textarea>
+            <button type="button" class="btn btn-primary" id="btn-interpret" style="margin-top:0.5rem">Generate interpretation</button>
+            <div class="prose-box" id="int-prose" style="margin-top:0.75rem"></div>
+            <pre class="pre-block rw-out" id="int-out">—</pre>
+          </div>
+        </div>
+
+        <div class="card-d rw-section">
+          <h2>Production classifier (live system)</h2>
+          <textarea id="sms" class="ta-lg" maxlength="8000" placeholder="SMS text…"></textarea>
+          <button type="button" class="btn btn-primary" id="btn-check" style="margin-top:0.75rem">Classify with active production model</button>
+          <div class="ai-badge-row" id="expl-ai-row" style="margin-top:1rem"></div>
+          <p style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin:0 0 0.35rem">Explanation (plain language)</p>
+          <div class="prose-box" id="expl" style="font-family:var(--font);font-size:0.95rem"></div>
+          <p style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin:1rem 0 0.35rem">Raw JSON</p>
+          <pre class="pre-block" id="raw">—</pre>
+        </div>
+
+        <div class="card-d chat-card" id="chat-wrap">
+          <h3>Ask more about this message</h3>
+          <p class="ai-hint" id="chat-hint">Classify a message first. Chat uses the same OpenAI key as explanations.</p>
+          <div class="chat-thread" id="chat-thread"></div>
+          <div class="chat-compose">
+            <textarea id="chat-input" placeholder="Follow-up question about this SMS…"></textarea>
+            <button type="button" class="btn btn-primary" id="btn-chat-send">Send</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="page-profile" style="display: none">
+        <h1 class="page-title">Profile settings</h1>
+        <p class="page-lead">Update your display name or password.</p>
+        <div class="card-d profile-form" style="max-width: 480px">
+          <div class="f-field">
+            <label>Email</label>
+            <div class="ro" id="pf-email">—</div>
+          </div>
+          <div class="f-field">
+            <label for="pf-name">Display name</label>
+            <input type="text" id="pf-name" maxlength="255" />
+          </div>
+          <div class="f-field">
+            <label for="pf-cur">Current password</label>
+            <input type="password" id="pf-cur" autocomplete="current-password" />
+          </div>
+          <div class="f-field">
+            <label for="pf-new">New password (optional, 8+ characters)</label>
+            <input type="password" id="pf-new" autocomplete="new-password" minlength="8" />
+          </div>
+          <div class="f-field">
+            <label for="pf-new2">Confirm new password</label>
+            <input type="password" id="pf-new2" autocomplete="new-password" />
+          </div>
+          <p class="ai-hint" id="pf-msg"></p>
+          <button type="button" class="btn btn-primary" id="pf-save">Save changes</button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/static/js/shared.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let smsContext = null;
+    let chatTurns = [];
+    let lastAi = { explanations_ready: false, chat_ready: false };
+
+    document.querySelectorAll("#main-tabs button").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("#main-tabs button").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        const p = b.dataset.page;
+        $("page-dash").style.display = p === "dash" ? "block" : "none";
+        $("page-profile").style.display = p === "profile" ? "block" : "none";
+        if (p === "profile") loadProfile();
+      });
+    });
+
+    async function refreshDashboard() {
+      try {
+        const d = await SmsApp.api("/api/researcher/dashboard");
+        $("w-rows").textContent = String(d.dataset_total_rows ?? "0");
+        $("w-dsets").textContent = (d.dataset_count ?? 0) + " datasets";
+        $("w-trained").textContent = String(d.models_trained_completed ?? "0");
+        $("w-acc").textContent =
+          d.best_accuracy != null ? (Math.round(d.best_accuracy * 10000) / 100 + "%") : "—";
+        $("w-mis").textContent =
+          d.misclassification_rate_latest != null
+            ? (Math.round(d.misclassification_rate_latest * 10000) / 100 + "%")
+            : "—";
+        const c = d.current_experiment;
+        if (c) {
+          $("w-cur").textContent = "#" + c.id;
+          $("w-cur-sub").textContent = c.name + " · " + c.model_type + " · " + c.status;
+        } else {
+          $("w-cur").textContent = "—";
+          $("w-cur-sub").textContent = "No experiments yet";
+        }
+      } catch (e) {
+        $("w-rows").textContent = "!";
+        $("w-dsets").textContent = e.message || "dashboard error";
+      }
+    }
+
+    document.querySelectorAll('input[name="model"]').forEach((r) => {
+      r.addEventListener("change", () => {
+        const chk = document.querySelector('input[name="model"]:checked')?.value || "lr";
+        $("hp-lr").style.display = chk === "lr" ? "flex" : "none";
+        $("hp-hf").style.display = chk === "distilbert" ? "flex" : "none";
+      });
+    });
+
+    (async () => {
+      const u = await SmsApp.requireRole(["researcher", "admin"]);
+      if (!u) return;
+      $("who").textContent = u.email + " · " + u.role;
+      if (u.role === "admin") {
+        $("link-admin").style.display = "inline-block";
+        const pt = document.querySelector('#main-tabs button[data-page="profile"]');
+        if (pt) pt.style.display = "none";
+      }
+      try {
+        lastAi = await SmsApp.api("/api/me/ai-status");
+      } catch {
+        lastAi = { explanations_ready: false, chat_ready: false };
+      }
+      syncChatUi();
+      refreshDashboard();
+    })();
+    $("btn-out").onclick = () => SmsApp.logout();
+
+    async function loadProfile() {
+      try {
+        const u = await SmsApp.me();
+        $("pf-email").textContent = u.email;
+        $("pf-name").value = u.full_name || "";
+        $("pf-cur").value = "";
+        $("pf-new").value = "";
+        $("pf-new2").value = "";
+        $("pf-msg").textContent = "";
+      } catch {
+        $("pf-msg").textContent = "Could not load profile.";
+      }
+    }
+
+    $("pf-save").onclick = async () => {
+      $("pf-msg").textContent = "";
+      const name = $("pf-name").value.trim();
+      const cur = $("pf-cur").value;
+      const nw = $("pf-new").value;
+      const n2 = $("pf-new2").value;
+      const body = { full_name: name || null };
+      if (nw || n2 || cur) {
+        if (nw !== n2) {
+          $("pf-msg").textContent = "New passwords do not match.";
+          return;
+        }
+        if (nw && nw.length < 8) {
+          $("pf-msg").textContent = "New password must be at least 8 characters.";
+          return;
+        }
+        if (nw) {
+          body.current_password = cur;
+          body.new_password = nw;
+        }
+      }
+      try {
+        await SmsApp.api("/api/auth/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        $("pf-msg").textContent = "Saved.";
+        $("pf-cur").value = "";
+        $("pf-new").value = "";
+        $("pf-new2").value = "";
+      } catch (e) {
+        $("pf-msg").textContent = e.message || "Save failed.";
+      }
+    };
+
+    function syncChatUi() {
+      const ready = !!(smsContext && lastAi && lastAi.chat_ready);
+      $("chat-wrap").classList.toggle("chat-disabled", !ready);
+      if (!smsContext) {
+        $("chat-hint").textContent = "After classifying an SMS, you can ask follow-up questions (needs OPENAI_API_KEY).";
+      } else if (!lastAi.chat_ready) {
+        $("chat-hint").textContent = "Set OPENAI_API_KEY in `.env` and restart the server to enable chat.";
+      } else {
+        $("chat-hint").textContent = "Context is bound to the last classified message.";
+      }
+    }
+
+    function renderChatThread() {
+      const th = $("chat-thread");
+      th.innerHTML = "";
+      if (!chatTurns.length) {
+        th.innerHTML = '<p class="empty-state" style="padding:1rem;margin:0;font-size:0.9rem">No messages yet.</p>';
+        return;
+      }
+      chatTurns.forEach((t) => {
+        const d = document.createElement("div");
+        d.className = "chat-bubble " + (t.role === "user" ? "user" : "assistant");
+        d.innerHTML =
+          "<div class='who'>" +
+          (t.role === "user" ? "You" : "Assistant") +
+          "</div>" +
+          escapeHtml(t.content).replace(/\n/g, "<br/>");
+        th.appendChild(d);
+      });
+      th.scrollTop = th.scrollHeight;
+    }
+
+    function escapeHtml(s) {
+      const d = document.createElement("div");
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function renderLabelChart(dist) {
+      const wrap = $("label-chart-wrap");
+      const mount = $("label-chart");
+      mount.innerHTML = "";
+      if (!dist || !Object.keys(dist).length) {
+        wrap.style.display = "none";
+        return;
+      }
+      wrap.style.display = "block";
+      const entries = Object.entries(dist).sort((a, b) => b[1] - a[1]);
+      const max = Math.max(...entries.map((x) => x[1]), 1);
+      entries.forEach(([k, v]) => {
+        const row = document.createElement("div");
+        row.className = "rw-bar-row";
+        const pct = Math.round((v / max) * 100);
+        row.innerHTML =
+          "<span>" +
+          escapeHtml(String(k)) +
+          '</span><div class="rw-bar-track"><div class="rw-bar-fill" style="width:' +
+          pct +
+          '%"></div></div><span>' +
+          v +
+          "</span>";
+        mount.appendChild(row);
+      });
+    }
+
+    function setExplBadge(data) {
+      const row = $("expl-ai-row");
+      row.innerHTML = "";
+      const live = (data.explanation_source || "") === "openai";
+      const b = document.createElement("span");
+      b.className = "ai-badge " + (live ? "live" : "off");
+      b.textContent = live ? "AI-written explanation" : "Built-in / error fallback";
+      row.appendChild(b);
+      const hint = document.createElement("p");
+      hint.className = "ai-hint";
+      const ai = data.ai || {};
+      if (!ai.explanations_ready) {
+        hint.textContent = "Add OPENAI_API_KEY to `.env` in the project root and restart uvicorn.";
+      } else if (!live) {
+        hint.textContent = "AI did not return this block (error or empty). See JSON for model scores.";
+      } else {
+        hint.textContent = "Generated in plain language for any audience.";
+      }
+      row.appendChild(hint);
+    }
+
+    $("btn-chat-send").onclick = async () => {
+      if (!smsContext || !lastAi.chat_ready) return;
+      const msg = $("chat-input").value.trim();
+      if (!msg) return;
+      const hist = chatTurns.map((x) => ({ role: x.role, content: x.content }));
+      chatTurns.push({ role: "user", content: msg });
+      $("chat-input").value = "";
+      renderChatThread();
+      $("btn-chat-send").classList.add("loading");
+      try {
+        const out = await SmsApp.api("/api/me/chat-about-sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sms_text: smsContext.sms_text,
+            label: smsContext.label,
+            risk_level: smsContext.risk_level,
+            initial_explanation: smsContext.initial_explanation,
+            history: hist,
+            message: msg,
+          }),
+        });
+        if (out.ai) lastAi = out.ai;
+        chatTurns.push({ role: "assistant", content: out.reply || "(empty)" });
+        renderChatThread();
+      } catch (e) {
+        chatTurns.pop();
+        renderChatThread();
+        alert(e.message || "Chat failed.");
+      } finally {
+        $("btn-chat-send").classList.remove("loading");
+        syncChatUi();
+      }
+    };
+
+    $("btn-upload").onclick = async () => {
+      const f = $("ds-file").files[0];
+      if (!f) return alert("Choose a CSV file.");
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("text_column", $("ds-textcol").value || "text");
+      fd.append("label_column", $("ds-labelcol").value || "target");
+      try {
+        const r = await fetch("/api/researcher/datasets", { method: "POST", headers: SmsApp.authHeaders(), body: fd });
+        const t = await r.text();
+        $("ds-out").textContent = r.ok ? JSON.stringify(JSON.parse(t), null, 2) : t;
+        if (r.ok) {
+          const j = JSON.parse(t);
+          $("dataset-id").value = j.id;
+          $("tr-ds").value = j.id;
+          refreshDashboard();
+        }
+      } catch (e) {
+        $("ds-out").textContent = String(e);
+      }
+    };
+
+    $("btn-preview").onclick = async () => {
+      const id = $("dataset-id").value;
+      if (!id) return alert("Dataset ID");
+      try {
+        const o = await SmsApp.api("/api/researcher/datasets/" + id + "/preview?limit=30");
+        $("ds-out").textContent = JSON.stringify(o, null, 2);
+        $("label-chart-wrap").style.display = "none";
+      } catch (e) {
+        $("ds-out").textContent = e.message;
+      }
+    };
+
+    $("btn-profile").onclick = async () => {
+      const id = $("dataset-id").value;
+      if (!id) return alert("Dataset ID");
+      try {
+        const o = await SmsApp.api("/api/researcher/datasets/" + id + "/profile");
+        $("ds-out").textContent = JSON.stringify(o, null, 2);
+        renderLabelChart(o.label_distribution || {});
+        refreshDashboard();
+      } catch (e) {
+        $("ds-out").textContent = e.message;
+      }
+    };
+
+    $("btn-train").onclick = async () => {
+      const ds = Number($("tr-ds").value);
+      const name = ($("tr-name").value || "exp_ui").trim();
+      const kind = document.querySelector('input[name="model"]:checked')?.value || "lr";
+      let url, body;
+      if (kind === "lr") {
+        url = "/api/researcher/experiments/train-lr";
+        body = {
+          dataset_id: ds,
+          name,
+          test_holdout_fraction: Number($("hp-lr-hold").value),
+          validation_fraction_of_holdout: Number($("hp-lr-val").value),
+          lr_max_iter: Number($("hp-lr-it").value),
+          tfidf_max: Number($("hp-lr-tf").value),
+        };
+      } else if (kind === "distilbert") {
+        url = "/api/researcher/experiments/train-distilbert";
+        body = {
+          dataset_id: ds,
+          name,
+          max_train: Number($("hp-hf-mt").value),
+          epochs: Number($("hp-hf-ep").value),
+          batch_size: Number($("hp-hf-bs").value),
+          max_length: Number($("hp-hf-ml").value),
+          learning_rate: Number($("hp-hf-lr").value),
+        };
+      } else if (kind === "bert") {
+        url = "/api/researcher/experiments/train-bert";
+        body = { dataset_id: ds, name };
+      } else {
+        url = "/api/researcher/experiments/train-llama";
+        body = { dataset_id: ds, name };
+      }
+      $("train-out").textContent = "…";
+      try {
+        const o = await SmsApp.api(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        $("train-out").textContent = JSON.stringify(o, null, 2);
+        if (o.experiment_id) {
+          $("exp-id").value = o.experiment_id;
+          $("dep-exp").value = o.experiment_id;
+        }
+        refreshDashboard();
+      } catch (e) {
+        $("train-out").textContent = e.message || String(e);
+      }
+    };
+
+    $("btn-eval").onclick = async () => {
+      try {
+        const o = await SmsApp.api("/api/researcher/experiments/" + $("exp-id").value + "/evaluation");
+        $("eval-out").textContent = JSON.stringify(o, null, 2);
+      } catch (e) {
+        $("eval-out").textContent = e.message;
+      }
+    };
+
+    $("btn-exp-detail").onclick = async () => {
+      try {
+        const o = await SmsApp.api("/api/researcher/experiments/" + $("exp-id").value);
+        $("eval-out").textContent = JSON.stringify(o, null, 2);
+      } catch (e) {
+        $("eval-out").textContent = e.message;
+      }
+    };
+
+    $("btn-list").onclick = async () => {
+      try {
+        const rows = await SmsApp.api("/api/researcher/experiments");
+        $("eval-out").textContent = JSON.stringify(rows, null, 2);
+        refreshDashboard();
+      } catch (e) {
+        $("eval-out").textContent = e.message;
+      }
+    };
+
+    async function patchDeployment({ submitForReview }) {
+      const id = Number($("dep-exp").value);
+      if (!id) return alert("Experiment ID");
+      const notes = $("dep-notes").value.trim();
+      const tag = $("dep-version").value.trim();
+      const cand = $("dep-candidate").checked;
+      const body = {
+        is_candidate: cand,
+        notes: notes || null,
+        version_tag: tag || null,
+      };
+      if (submitForReview) body.submitted_for_review = true;
+      try {
+        const o = await SmsApp.api("/api/researcher/experiments/" + id + "/deployment", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        $("dep-out").textContent = JSON.stringify(o, null, 2);
+        refreshDashboard();
+      } catch (e) {
+        $("dep-out").textContent = e.message;
+      }
+    }
+
+    $("btn-dep-save").onclick = () => patchDeployment({ submitForReview: false });
+    $("btn-dep-submit").onclick = () => {
+      if (!confirm("Submit this experiment to admins for production review?")) return;
+      $("dep-candidate").checked = true;
+      patchDeployment({ submitForReview: true });
+    };
+
+    $("btn-insights").onclick = async () => {
+      try {
+        const o = await SmsApp.api("/api/researcher/experiments/" + $("exp-id").value + "/insights");
+        $("insight-out").textContent = JSON.stringify(o, null, 2);
+      } catch (e) {
+        $("insight-out").textContent = e.message;
+      }
+    };
+
+    $("btn-highlights").onclick = async () => {
+      const text = $("hl-text").value.trim();
+      if (!text) return alert("Enter SMS text.");
+      try {
+        const o = await SmsApp.api("/api/researcher/experiments/" + $("exp-id").value + "/token-highlights", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, max_length: 128 }),
+        });
+        $("hl-out").textContent = JSON.stringify(o, null, 2);
+      } catch (e) {
+        $("hl-out").textContent = e.message;
+      }
+    };
+
+    $("btn-interpret").onclick = async () => {
+      $("int-prose").innerHTML = "";
+      $("int-out").textContent = "…";
+      const pRaw = $("int-p").value.trim();
+      let p = pRaw === "" ? null : Number(pRaw);
+      if (pRaw !== "" && Number.isNaN(p)) p = null;
+      try {
+        const o = await SmsApp.api("/api/researcher/experiments/interpret-sample", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            experiment_id: Number($("exp-id").value),
+            sms_text: $("int-text").value,
+            gold_label: $("int-gold").value.trim() || null,
+            predicted_label: $("int-pred").value.trim() || "unspecified",
+            probability_spam: p,
+          }),
+        });
+        const txt = (o.interpretation || "").trim();
+        $("int-prose").innerHTML = txt
+          ? txt.split(/\n+/).map((x) => (x.trim() ? "<p>" + escapeHtml(x.trim()) + "</p>" : "")).join("")
+          : "";
+        $("int-out").textContent = JSON.stringify(o, null, 2);
+      } catch (e) {
+        $("int-out").textContent = e.message;
+      }
+    };
+
+    $("btn-check").onclick = async () => {
+      $("expl").innerHTML = "";
+      $("raw").textContent = "…";
+      $("expl-ai-row").innerHTML = "";
+      try {
+        const data = await SmsApp.api("/api/me/check-sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: $("sms").value }),
+        });
+        if (data.ai) lastAi = data.ai;
+        setExplBadge(data);
+        const expl = (data.explanation || "").trim();
+        $("expl").innerHTML = expl
+          ? expl.split(/\n+/).map((p) => (p.trim() ? "<p>" + escapeHtml(p.trim()) + "</p>" : "")).join("")
+          : "";
+        $("raw").textContent = JSON.stringify(data, null, 2);
+        smsContext = {
+          sms_text: $("sms").value,
+          label: String(data.filter_label != null ? data.filter_label : data.label || "unknown"),
+          risk_level: data.risk_level || "low",
+          initial_explanation: data.explanation || "",
+        };
+        chatTurns = [];
+        renderChatThread();
+        syncChatUi();
+      } catch (e) {
+        $("raw").textContent = e.message;
+      }
+    };
+
+    document.querySelector('input[name="model"]:checked')?.dispatchEvent(new Event("change"));
+  </script>
+</body>
+</html>

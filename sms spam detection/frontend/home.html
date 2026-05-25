@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SMS Guard — Home</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+</head>
+<body>
+  <header class="public-nav">
+    <a class="brand" href="/">SMS Guard</a>
+    <nav>
+      <a href="/" class="active" aria-current="page">Home</a>
+      <a href="/about">About</a>
+      <a href="/login">Login</a>
+      <a href="/register" class="nav-cta">Register</a>
+    </nav>
+  </header>
+  <main class="public-main">
+    <h1>Check scam texts before they cost you.</h1>
+    <p class="lead">
+      SMS Guard helps members understand whether a message looks safe or suspicious, with plain-language explanations.
+      Researchers can train and compare models; administrators keep production scoring and approvals under control.
+    </p>
+    <div class="public-cta-row">
+      <a class="btn btn-primary" href="/register" style="text-decoration:none;display:inline-block">Create an account</a>
+      <a class="btn btn-ghost" href="/login" style="text-decoration:none;display:inline-block">Sign in</a>
+      <a class="btn btn-ghost" href="/demo" style="text-decoration:none;display:inline-block">Try the demo scorer</a>
+    </div>
+    <div class="public-card-grid">
+      <article>
+        <h3>Members</h3>
+        <p>Paste SMS text, see spam vs legitimate guidance, highlights, and safe next steps.</p>
+      </article>
+      <article>
+        <h3>Researchers</h3>
+        <p>Upload datasets, train models, inspect metrics, and submit candidates for production review.</p>
+      </article>
+      <article>
+        <h3>Admins</h3>
+        <p>Approve accounts, monitor usage, and activate the production model your team trusts.</p>
+      </article>
+    </div>
+    <p class="ai-hint" style="margin-top:2.5rem;max-width:52ch">
+      New registrations require administrator approval before you can sign in.
+    </p>
+  </main>
+</body>
+</html>

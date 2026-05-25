@@ -1,0 +1,142 @@
+================================================================================
+WEEK 3 WEEKLY PROGRESS REPORT
+================================================================================
+Name:           Nishu Nishu
+Student ID:     CIHE240068
+Project:        SMS Spam Detection (Machine Learning)
+Week:           3
+Dates covered:  [Enter your actual week dates here]
+================================================================================
+
+1. SUMMARY OF WEEKLY PROGRESS
+--------------------------------------------------------------------------------
+Briefly describe the progress made this week in project implementation.
+Highlight key achievements, completed tasks, and any milestones reached.
+
+Response:
+
+This week I owned the preprocessing story for outlier handling, scaling, and
+target encoding (PREPROCESSING_Pipeline.md Sections 3–5) and connected it to
+the implementation in src/sms_preprocessing.py.
+
+Achievements:
+- Described IQRCapper: IQR multiplier k=1.5, bounds fitted on the training split
+  only, then applied to train, validation, and test rows — winsorization
+  (capping) rather than deleting long messages so we keep rare phishing phrasing.
+- Documented StandardScaler on the 10 engineered numeric columns after capping,
+  also fit on train only; TF-IDF branch uses TfidfVectorizer with document L2
+  norm by default.
+- Documented LabelEncoder for ham/spam → {0,1} ordering per sklearn classes_.
+- Produced or specified a diagnostic figure for the report: histogram or
+  density of char_len before vs after IQR cap on a training sample (export path
+  suggested: outputs/figures/week03_length_before_after.png when saved from
+  notebook).
+
+Milestone: Clear "no leakage" narrative for all train-fitted transformers in
+Week 3 pipeline.
+
+
+2. FUNCTIONS / PROCEDURES IMPLEMENTED
+--------------------------------------------------------------------------------
+List the specific functions, modules, or procedures implemented during the week.
+You can provide an important code segment of functions, modules or procedures.
+Mention whether they were tested and verified.
+
+Response:
+
+Code reviewed and explained (implemented by team in sms_preprocessing.py):
+
+class IQRCapper(BaseEstimator, TransformerMixin):
+    def fit(self, X, y=None):
+        # bounds per numeric column from training quantiles
+        ...
+    def transform(self, X):
+        return X[c].clip(lo, hi)
+
+Downstream:
+    scaler = StandardScaler()
+    X_train_s = scaler.fit_transform(train_numeric)
+    X_val_s = scaler.transform(val_numeric)
+
+    le = LabelEncoder()
+    y_train_e = le.fit_transform(y_train)
+
+Tested: Full pipeline run produces preprocessing_summary.json with iqr_bounds
+for char_len, word_count, etc.; train/val/test CSVs include scaled_* columns.
+
+I verified numerically that caps change extreme tails while preserving most rows.
+
+
+3. CHALLENGES FACED & PROBLEM-SOLVING APPROACH
+--------------------------------------------------------------------------------
+Mention any technical challenges encountered. Describe how you addressed or
+attempted to solve these issues. Mention if you required additional resources
+or external help.
+
+Response:
+
+- Sparse vs dense: Students often wonder if StandardScaler should touch TF-IDF.
+  Resolved by documenting separate branches: scaler only on engineered dense
+  features; vectoriser normalises TF-IDF separately before hstack.
+- Some engineered columns had degenerate IQR on training (e.g. many zeros);
+  clipping still well-defined; noted in report that heavy mass at zero is expected
+  for url_count on this dataset.
+
+No external consultant; referenced sklearn preprocessing user guide.
+
+
+4. FEEDBACK FROM SUPERVISOR & HOW IT WAS ADDRESSED
+--------------------------------------------------------------------------------
+Summarize feedback received from the supervisor. Explain the changes or
+improvements made based on this feedback. If feedback was not fully addressed,
+mention the reasons and plan to complete it.
+
+Response:
+
+Emphasis from coursework/rubric: explicitly state outlier method (IQR vs z-score)
+and justify capping vs removal — addressed in Section 3 of PREPROCESSING_Pipeline.md
+and in the team report.
+
+Replace with your real supervisor feedback if different.
+
+
+5. PLAN FOR NEXT WEEK
+--------------------------------------------------------------------------------
+Outline what you plan to implement in the next week. List expected deliverables
+or milestones. Mention any anticipated challenges and how you plan to overcome
+them.
+
+Response:
+
+- Add calibration or PR-curve plot for the baseline on validation (optional if
+  time).
+- If team adds MultinomialNB: validate that feature matrix suits NB assumptions
+  or document deviation.
+
+Deliverable: One figure for final slide deck comparing models' PR or confusion.
+
+
+6. ADDITIONAL NOTES OR REQUESTS FOR SUPERVISOR
+--------------------------------------------------------------------------------
+Mention if any additional guidance, resources, or clarifications are needed.
+Any special updates related to project progress.
+
+Response:
+
+- Please confirm whether figure file names must follow a strict convention for LMS upload.
+
+
+7. PROGRESS STATUS CHECKLIST
+--------------------------------------------------------------------------------
+Task                                              Completed?    Comments
+--------------------------------------------------------------------------------
+Implemented planned functions/modules             Yes           §3–5 doc + diagram spec
+Addressed supervisor feedback                     Yes           IQR + capping rationale
+Tested implemented features                       Yes           Pipeline rerun reviewed
+Updated documentation                             Yes           PREPROCESSING_Pipeline.md §3–5
+Identified next week’s tasks                      Yes           Viz + model-phase support
+
+
+================================================================================
+END OF REPORT — Nishu Nishu (CIHE240068)
+================================================================================
